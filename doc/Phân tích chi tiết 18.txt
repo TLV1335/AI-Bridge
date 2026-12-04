@@ -1,0 +1,313 @@
+Phân tích chi tiết 18 mục
+
+Mỗi mục gồm bốn phần: Nghẽn (vấn đề là gì), Vì sao phải sửa (hậu quả nếu bỏ qua), Sau khi sửa (kết quả), Cách làm.
+
+P0: Nền móng, rủi ro mất dữ liệu và an ninh
+1. Lưu trữ bền + job_id (SQLite)
+
+Nghẽn: live_feed.json là một file chung, nhiều thread cùng ghi. Hai tab xong cùng lúc thì một thread ghi đè hoặc cắt dở file kia, JSON hỏng. Bridge restart thì mất toàn bộ tiến trình. Phản hồi từ tab không gắn với yêu cầu cụ thể nào, nên khi có retry hoặc phản hồi muộn, bridge không biết câu trả lời này thuộc lệnh nào.
+
+Vì sao phải sửa: Đây là lỗi âm thầm. Bạn sẽ không thấy nó nổ, chỉ thấy thỉnh thoảng một vai “biến mất” hoặc QC trả lời cho bản nháp cũ. Lỗi ngẫu nhiên kiểu này rất tốn thời gian debug. Mọi mục khác (retry, observability, điều kiện dừng) đều cần job_id và trạng thái bền để chạy được.
+
+Sau khi sửa: Restart bridge không mất việc. Mỗi phản hồi ghép đúng yêu cầu. Retry không sinh trùng. Có lịch sử truy vấn được bằng SQL (“vòng nào của plot_director hay timeout?”).
+
+Cách làm:
+
+sql
+PRAGMA journal_mode=WAL;
+CREATE TABLE jobs(
+  id TEXT PRIMARY KEY,          -- uuid
+  parent_id TEXT,               -- job gốc nếu là vòng 2/QC
+  role TEXT, round INT,
+  status TEXT,                  -- queued|sent|streaming|done|failed|timeout
+  attempt INT DEFAULT 1,
+  prompt TEXT, prompt_hash TEXT,
+  response TEXT, error TEXT,
+  t_created REAL, t_sent REAL, t_done REAL
+);
+Mỗi message bridge↔extension mang {job_id, attempt}. Khi nhận phản hồi, kiểm tra attempt khớp bản mới nhất, không khớp thì bỏ.
+Khi khởi động, bridge quét các job queued/sent/streaming và đặt lại thành queued.
+Mỗi thread dùng connection riêng (sqlite3.connect(..., check_same_thread=False) kèm một Lock quanh ghi, hoặc mỗi request mở connection mới). Bản vá tạm nếu chưa kịp: ghi file .tmp rồi os.replace() kèm threading.Lock().
+2. Output có cấu trúc
+
+Nghẽn: Các vai trả văn bản tự do, agent CLI phải đọc hiểu lại từng câu để biết “QC có đồng ý không”. Việc đó tốn token ở phía đắt nhất, dễ hiểu sai, và bridge không thể tự quyết định bước tiếp.
+
+Vì sao phải sửa: Không có khung thì không thể tự động hóa vòng tranh luận (mục 12), không lọc/sắp theo mức độ được (mục 13), và mỗi lần agent đọc lại là một cơ hội diễn giải sai.
+
+Sau khi sửa: Bridge biết ngay QC nói PASS hay REVISE mà không cần LLM đọc. Orchestrator chỉ nhận phần cô đọng. Dashboard sắp được theo severity.
+
+Cách làm:
+
+Đưa khung này vào role prompt (hoặc Gem) của mỗi vai:
+## VERDICT: PASS | REVISE | BLOCK
+## ISSUES
+- [high|med|low] [ref: tên file/mục] mô tả ngắn
+## PROPOSED_CHANGES
+- ...
+## OPEN_QUESTIONS
+- ...
+Bridge parse bằng regex (^## VERDICT:\s*(PASS|REVISE|BLOCK)). Sai khung thì gửi lại một lần với nhắc “trả đúng khung, không thêm lời dẫn”. Lần hai vẫn sai thì đánh dấu failed và báo bạn.
+Vai sáng tác (world_architect, plot_director) có thể dùng khung nhẹ hơn: ## DRAFT, ## ASSUMPTIONS, ## OPEN_QUESTIONS.
+3. Bảo mật cổng 8765
+
+Nghẽn: Server localhost không xác thực. Trình duyệt cho phép bất kỳ trang web nào bạn đang mở gửi request tới 127.0.0.1:8765 (CSRF, hoặc DNS rebinding). Nếu bridge bật CORS * thì còn đọc được cả phản hồi.
+
+Vì sao phải sửa: Bridge chứa toàn bộ nội dung sáng tác chưa công bố, và có thể nhận lệnh khiến extension gõ vào tab Gemini đã đăng nhập. Một trang quảng cáo độc hại là đủ để đọc live_feed hoặc tiêm lệnh. Rủi ro thấp xác suất nhưng sửa rất rẻ.
+
+Sau khi sửa: Chỉ extension của bạn nói chuyện được với bridge.
+
+Cách làm:
+
+Bridge sinh token ngẫu nhiên lúc khởi động (secrets.token_urlsafe(32)), ghi vào file cục bộ. Extension đọc token một lần (qua trang options hoặc nhập tay) rồi lưu chrome.storage.local.
+Mọi request phải có header X-Bridge-Token, sai thì trả 403.
+Kiểm tra Host phải là 127.0.0.1:8765 (chặn DNS rebinding) và Origin phải là chrome-extension://<id của bạn> hoặc rỗng. Bỏ CORS *.
+Content script không gọi thẳng bridge từ trang Gemini (request đó mang Origin gemini.google.com và bị CSP/CORS chặn). Content script gửi message tới background.js qua chrome.runtime.sendMessage, background mới gọi bridge.
+Dashboard cũng cần token (đặt trong URL lần đầu rồi chuyển sang cookie, hoặc nhập tay).
+4. Trích xuất giữ nguyên Markdown
+
+Nghẽn: .innerText làm mất bảng, in đậm, code block, danh sách lồng. Output của world_architect và power_arbiter chứa nhiều bảng, nên khi lưu vào canon thành một khối chữ dính.
+
+Vì sao phải sửa: Canon là nguồn sự thật. Nếu dữ liệu vào đã hỏng định dạng, bạn phải dựng lại tay hoặc canon sai cấu trúc. Về sau front-matter và bảng tier còn bị script đọc, hỏng định dạng là hỏng dữ liệu.
+
+Sau khi sửa: Phản hồi vào bridge đã là Markdown gốc, lưu thẳng vào canon được.
+
+Cách làm (theo thứ tự thử):
+
+Bắt sự kiện copy: content script đăng ký listener ở capture phase, rồi bấm nút Copy của Gemini bằng .click():
+js
+function captureCopy(btn) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject('copy-timeout'), 3000);
+    const h = (e) => {
+      const txt = e.clipboardData?.getData('text/plain') || window.getSelection().toString();
+      document.removeEventListener('copy', h, true);
+      clearTimeout(t); resolve(txt);
+    };
+    document.addEventListener('copy', h, true);
+    btn.click();
+  });
+}
+
+Tuy nhiên Gemini có thể gọi navigator.clipboard.writeText() thay vì kích hoạt sự kiện copy, khi đó listener này không bắt được. Phải thử thực tế. Nếu vậy, ghi đè tạm navigator.clipboard.writeText ở main world (inject script) để chặn chuỗi.
+2. Dự phòng: chuyển DOM của khối phản hồi sang Markdown bằng Turndown.js (+ plugin GFM cho bảng).
+3. Không dùng navigator.clipboard.readText() từ tab nền (cần focus, và 5 tab sẽ đè clipboard hệ thống lẫn nhau).
+
+P1: Độ ổn định hằng ngày
+5. Selector dự phòng + self-test
+
+Nghẽn: Selector tới ô nhập Quill, nút Gửi, nút Stop nằm rải rác trong logic. Google đổi class hoặc cấu trúc thì hỏng mà không báo, bạn chỉ biết khi script treo hoặc gõ vào chỗ sai.
+
+Vì sao phải sửa: Đây là mắt xích dễ vỡ nhất của hệ thống vì nó phụ thuộc vào thứ bạn không kiểm soát. Điều chắc chắn là nó sẽ vỡ, chỉ chưa biết khi nào. Vấn đề là vỡ lúc nào thì mất bao lâu để biết và sửa.
+
+Sau khi sửa: Vỡ một selector thường vẫn chạy nhờ dự phòng. Vỡ hết thì biết ngay trong vài giây, thay vì sau một lần timeout 3 phút. Sửa một chỗ thay vì sục sạo trong code.
+
+Cách làm:
+
+js
+const SELECTORS = {
+  input:  ['div.ql-editor[contenteditable="true"]', '[role="textbox"]', 'rich-textarea [contenteditable]'],
+  send:   ['button[aria-label*="Send"]', 'button.send-button', '[data-test-id="send"]'],
+  stop:   ['button[aria-label*="Stop"]', '.stop-button'],
+  copy:   ['button[aria-label*="Copy"]', 'copy-button button'],
+  lastResponse: ['model-response:last-of-type', '[data-response-index]:last-child']
+};
+function find(key){ for(const s of SELECTORS[key]){ const el=document.querySelector(s); if(el) return el; } return null; }
+Ưu tiên aria-label, role, tên thẻ custom (model-response) hơn class CSS (class bị mã hóa/đổi thường xuyên nhất).
+Self-test: khi tab load hoặc bridge yêu cầu ping, content script chạy find() cho mọi key, trả về {input:true, send:true, stop:false, ...}. Dashboard hiện đèn xanh/đỏ từng tab, từng phần tử.
+Aria-label phụ thuộc ngôn ngữ giao diện Gemini. Nên cố định giao diện tiếng Anh, hoặc thêm cả bản tiếng Việt vào mảng.
+Lưu log selector nào được dùng (chính hay dự phòng). Dự phòng được dùng nhiều nghĩa là sắp vỡ.
+6. Kết nối bền: WebSocket + heartbeat
+
+Nghẽn: Service worker MV3 bị trình duyệt dừng sau khoảng 30 giây không hoạt động. Khi máy khởi động lại hoặc để lâu, extension “ngủ”, polling dừng, bridge gửi lệnh mà không ai nhận.
+
+Vì sao phải sửa: Triệu chứng là “hôm nay không chạy”, bạn phải F5 và mở lại tab. Đó là loại lỗi khiến bạn mất tin tưởng cả hệ thống. Lưu ý lý do đúng để làm WebSocket là giữ service worker sống, chứ không phải giảm độ trễ (1.2-2s polling so với 20-90s Gemini sinh là không đáng kể).
+
+Sau khi sửa: Extension tự kết nối lại, bridge đẩy lệnh tức thì, không còn tình trạng “ngủ đông” âm thầm.
+
+Cách làm:
+
+Bridge dùng websockets hoặc aiohttp. Extension (background) mở WS tới bridge. Trên Chrome đời mới, service worker có WS đang truyền dữ liệu trong khoảng dưới 30 giây một lần thì không bị dừng. Gửi ping hai chiều mỗi 20 giây.
+Dự phòng: chrome.alarms.create('keepalive', {periodInMinutes: 0.5}) để đánh thức worker, và logic tự kết nối lại có backoff khi WS rớt.
+chrome.tabs.update(tabId, {autoDiscardable: false}) cho tab Gemini, để trình duyệt không “discard” tab khi thiếu RAM.
+Đặt cụm 5 tab Gemini trong một cửa sổ riêng, không thu nhỏ, để tránh throttle nặng nhất.
+Nếu chưa làm WS thì chí ít thêm alarm keepalive, rẻ và giải quyết phần lớn.
+7. Điều tiết gửi
+
+Nghẽn: Bắn 3-5 request cùng lúc từ một tài khoản, một IP, cùng một mẫu thời gian đều đặn. Đây là hành vi giống bot nhất có thể.
+
+Vì sao phải sửa: Hậu quả xấu nhất là bị giới hạn tốc độ, captcha, hoặc tạm khóa tính năng của tài khoản Google bạn đang dùng. Tôi không biết chính xác ngưỡng của Google nên không thể đảm bảo, nhưng giảm chữ ký “bot” là rẻ.
+
+Sau khi sửa: Giảm khả năng bị chặn, và khi gặp lỗi thì hệ thống chậm lại thay vì dồn dập thêm.
+
+Cách làm:
+
+Hàng đợi có max_concurrent (bắt đầu 3).
+Giữa hai lần kích hoạt tab: sleep(random.uniform(1.5, 3.0)).
+Backoff theo cấp số nhân khi gặp lỗi/rate-limit: 10s → 30s → 90s, tối đa N lần rồi đánh dấu failed và báo bạn.
+Khi phát hiện captcha/thông báo giới hạn, dừng toàn bộ hàng đợi và báo trên dashboard, đừng cố tiếp.
+8. Quản lý vòng đời ngữ cảnh
+
+Nghẽn: Một tab chat sống mãi. Chat càng dài, mô hình càng lẫn ý đã bác với bản chốt, giọng vai cũng trôi. Nguồn sự thật thì chia đôi: canon trong thư mục và “những gì tab nhớ”.
+
+Vì sao phải sửa: Lỗi này làm hỏng chất lượng mà bạn khó nhận ra: QC phê duyệt dựa trên một chi tiết cũ đã bị loại, hoặc plot_director viết trái canon mới chốt. Bạn sẽ tưởng là “AI dở” trong khi nguyên nhân là ngữ cảnh ô nhiễm.
+
+Sau khi sửa: Mỗi phiên bắt đầu sạch, từ canon gốc. Hành vi của vai nhất quán hơn.
+
+Cách làm:
+
+Quy tắc mở chat mới: sau N lượt (khởi điểm 15-20, tự chỉnh theo log lỗi nhất quán), hoặc khi chốt xong chương/arc, hoặc khi QC phát hiện mâu thuẫn với canon mà tab “khẳng định” ngược lại.
+Dùng Gem của Gemini cho 5 vai để cố định system instruction. Mở chat mới từ Gem thì không phải dán lại prompt vai.
+Phần bơm sau khi mở chat mới là context packet (mục 9) dựng từ file canon gốc, tuyệt đối không phải bản tóm tắt do LLM sinh ra từ cuộc chat cũ. Tóm tắt của tóm tắt sẽ trôi dần.
+Bridge ghi turn_count và chat_started_at mỗi tab trong SQLite để biết khi nào quay vòng.
+9. Context packet theo từng tác vụ
+
+Nghẽn: Hoặc phải dán tay canon vào mỗi tab, hoặc nếu tự động hóa kiểu “đẩy hết”, mỗi tab nhận cả kho canon. Cảnh chỉ có hai nhân vật ở Trái Đất mà bơm lịch sử 20 nhân vật phụ ở Primordia thì vừa phình ngữ cảnh vừa gây nhiễu.
+
+Vì sao phải sửa: Canon sẽ lớn dần. Ngữ cảnh thừa vừa làm giảm chất lượng vừa tăng nguy cơ mô hình “mượn” chi tiết không liên quan. Ngược lại nếu quên bơm, vai sẽ bịa chi tiết trái canon.
+
+Sau khi sửa: Mỗi lệnh đi kèm đúng 2-5 file liên quan, nhỏ, nhất quán, truy ngược được phiên bản.
+
+Cách làm:
+
+Front-matter mỗi file canon:
+yaml
+---
+entity: Edor
+aliases: [Edor, E.D.O.R]
+type: character
+roles: [power_arbiter, qc1_logic, plot_director]
+version: 7
+---
+Bridge quét các file, xây chỉ mục alias → file (khi khởi động và khi có thay đổi). Khi nhận lệnh, khớp alias trong prompt (không phân biệt hoa thường, bỏ dấu nếu cần), lấy các file khớp, lọc theo roles chứa vai đích, cộng thêm vài file nền bắt buộc (luật thế giới cốt lõi).
+Mỗi file đóng gói kèm hash (sha1 nội dung). Bridge lưu trong SQLite bảng tab_state(role, file, hash_loaded). Nếu tab đã nạp đúng hash thì không gửi lại. Hash đổi thì chỉ gửi bản diff (difflib.unified_diff) kèm ghi chú “file X cập nhật từ v6 lên v7”.
+Đặt giới hạn kích thước packet (ví dụ tối đa N ký tự), vượt thì cảnh báo thay vì cắt lặng lẽ.
+Wikilink [[...]] của Obsidian (nếu có) cần được chuyển thành chữ thường trước khi gửi.
+10. Auto-retry có điều kiện
+
+Nghẽn: Khi tab báo “Something went wrong” hoặc quá tải, script chờ hết timeout rồi mới phát hiện thất bại. Có thể mất vài phút cho một lỗi mạng thoáng qua.
+
+Vì sao phải sửa: Thời gian chết nhân lên theo số vai và số vòng. Nhưng retry vụng còn tệ hơn không retry: gửi lại mà không có job_id thì tạo phản hồi trùng, hoặc khớp nhầm câu trả lời cũ muộn với câu hỏi mới.
+
+Sau khi sửa: Lỗi thoáng qua tự khắc phục trong vài giây, không cần bạn can thiệp, và không sinh dữ liệu trùng.
+
+Cách làm:
+
+Content script có MutationObserver theo dõi thông báo lỗi (tìm theo text/role alert, đặt trong lớp selector dự phòng, mục 5).
+Khi thấy lỗi: báo bridge error: gemini_error kèm job_id. Bridge tăng attempt, ra lệnh: thử bấm nút Retry của Gemini trước. Không được thì F5 tab, đợi load, rồi gửi lại cùng prompt.
+Tối đa 2-3 attempt, có backoff (mục 7). Quá thì failed.
+Phản hồi của attempt cũ đến muộn thì bỏ (mục 1).
+Phân biệt lỗi có thể retry (mạng, quá tải) với lỗi không nên (captcha, chính sách nội dung, giới hạn tài khoản).
+P2: Chất lượng đầu ra
+11. Giảm tương quan giữa các vai
+
+Nghẽn: Cả 5 “AI” là cùng một model nên chia sẻ điểm mù. QC phản biện bản nháp của một model giống nó thường gật đầu. Bạn có hình thức “tranh luận” nhưng chất lượng kiểm tra bị chặn trần.
+
+Vì sao phải sửa: Đây là rủi ro chất lượng lớn nhất ở giai đoạn dài hạn. Lỗi logic cùng loại sẽ lọt qua cả nhóm, và bạn mất công duyệt thêm vì tin QC đã lọc.
+
+Sau khi sửa: Các lỗi kiểm được bằng máy sẽ được bắt chắc chắn, còn LLM tập trung vào phần ngữ nghĩa.
+
+Cách làm:
+
+Chuyển phần kiểm tra được sang code. Lưu dữ kiện có cấu trúc (YAML): nhân vật, địa điểm theo mốc thời gian, tier sức mạnh, giới hạn Mana. Viết validator Python đơn giản: nhân vật có mặt ở hai nơi trong cùng mốc; Mana tiêu hao vượt trần tier; ngày tháng lệch nhau. Chạy trước khi gửi QC, kết quả đưa vào prompt QC như dữ kiện.
+Checklist cố định cho QC thay vì “hãy bắt bẻ”: mỗi lần phải trả lời từng mục (nhất quán với canon X? OOC nhân vật Y? hố cốt truyện? chi tiết mới có mâu thuẫn luật nào?), mỗi mục kèm trích dẫn nguồn từ canon. Không trích được thì mục đó không hợp lệ.
+Vai đối kháng thật sự: “Tìm 3 lý do đoạn này khiến độc giả bỏ truyện” thay vì “đánh giá đoạn này”.
+Nếu muốn phá tương quan thật sự: dùng một model khác cho QC cuối (mục 14).
+12. Điều kiện dừng tranh luận
+
+Nghẽn: Round 1 → Round 2 → QC cố định số vòng. Có việc đơn giản chạy thừa vòng, có việc khó chưa hội tụ mà vẫn dừng.
+
+Vì sao phải sửa: Thừa vòng thì tốn thời gian và tài nguyên tab. Thiếu vòng thì bạn nhận bản chưa ổn. Tệ nhất là bản “tổng hợp” ép bất đồng thành một câu trơn tru, che mất chính điểm bạn cần quyết.
+
+Sau khi sửa: Vòng dừng khi đã đủ tốt. Khi không đồng thuận, bạn thấy rõ hai phía thay vì một bản tổng hợp giả.
+
+Cách làm (phụ thuộc mục 2 vì cần VERDICT):
+
+Dừng khi QC PASS và không còn ISSUE mức high.
+Tối đa N vòng (khởi điểm 3). Hết vòng mà còn REVISE/BLOCK thì không tổng hợp, mà đưa bạn danh sách “điểm bất đồng”: mỗi điểm gồm lập trường của từng vai và bằng chứng.
+Giữa các vòng chỉ gửi phần thay đổi và điểm bị phản đối, không gửi lại toàn bộ bản nháp.
+13. Giảm tải đọc cho bạn
+
+Nghẽn: “Tiết kiệm 99% token” đúng với agent nhưng bạn vẫn phải đọc. Nếu dashboard đổ ra tường chữ thì nút thắt chuyển từ máy sang bạn.
+
+Vì sao phải sửa: Thời gian chú ý của bạn là tài nguyên đắt nhất và không mở rộng được. Nếu duyệt tốn quá nhiều công, bạn sẽ bắt đầu lướt, và lúc đó toàn bộ hệ thống QC mất ý nghĩa.
+
+Sau khi sửa: Bạn nhìn vài giây là biết cần quyết gì, chỉ mở chi tiết khi cần.
+
+Cách làm:
+
+Dashboard thứ tự hiển thị: (a) VERDICT từng vai dạng huy hiệu màu, (b) danh sách ISSUE high/med, (c) điểm bất đồng, (d) diff so với CONSENSUS_PLAN.md trước đó, (e) văn bản đầy đủ ẩn sau nút mở rộng.
+difflib của Python đủ để làm diff phía bridge, dashboard chỉ tô màu.
+Giới hạn độ dài bản tóm tắt trả về cho agent CLI (ví dụ yêu cầu vai nén kết quả vào khung có giới hạn số mục).
+14. Phương án lai với API
+
+Nghẽn: Vai QC chạy qua scrape web là phần mong manh nhất, trong khi QC lại là vai không cần “trí nhớ dài trong tab” nếu bạn đã có context packet (mục 9).
+
+Vì sao phải sửa: Với những vai không cần hội thoại dài, scrape chỉ thêm rủi ro mà không thêm giá trị. API cho system instruction thật, JSON output ổn định, không phụ thuộc DOM, và là cách thực tế để dùng một model khác phá tương quan (mục 11).
+
+Sau khi sửa: Các vai kiểm tra chạy ổn định gần như 100%, dễ test tự động, tốc độ và định dạng dự đoán được.
+
+Cách làm:
+
+Chỉ chuyển qc1_logic và qc2_stylist trước. Giữ các vai sáng tác trên web.
+Dùng free tier của Gemini API (kiểm tra giới hạn hiện hành vì thay đổi theo thời gian) hoặc API của model khác. Bridge gọi trực tiếp, vẫn ghi vào bảng jobs với cùng giao diện, nên phần còn lại của pipeline không đổi.
+Lưu ý dữ liệu gửi qua API free tier có thể được dùng để cải thiện sản phẩm tùy chính sách hiện tại của nhà cung cấp. Nếu nội dung truyện nhạy cảm với bạn, hãy đọc điều khoản trước.
+Chỉ làm khi mục 5 vẫn vỡ thường xuyên hoặc bạn thấy QC gật đầu quá dễ.
+P3: Hạ tầng hỗ trợ, làm khi đã ổn định
+15. Git cho canon và prompt
+
+Nghẽn: Khi bạn “Chốt”, file canon bị ghi đè, không còn lịch sử. Sửa nhầm hoặc một vai ghi đè sai thì không khôi phục được. Prompt của 5 vai cũng thay đổi không dấu vết.
+
+Vì sao phải sửa: Canon là tài sản quan trọng nhất của dự án. Và khi chất lượng thay đổi, bạn cần biết là do sửa prompt hay sửa canon.
+
+Sau khi sửa: Rollback một lệnh, so sánh phiên bản dễ dàng, có thể truy ngược “tại sao Edor có tier này từ khi nào”.
+
+Cách làm:
+
+git init trong thư mục canon, prompt các vai đặt cùng repo (thư mục prompts/).
+Bridge, khi bạn bấm “Chốt”, ghi file rồi git add + git commit -m "job <id>: <tóm tắt>" qua subprocess.
+.gitignore: .obsidian/, *.db, file token.
+Push lên một remote riêng tư để có bản sao lưu.
+16. Observability
+
+Nghẽn: Không biết tab nào hay lỗi, vòng nào chậm, kiểu hỏng nào lặp lại. Mọi quyết định tối ưu đều dựa vào cảm giác.
+
+Vì sao phải sửa: Ba mục trong danh sách này (số lượt mở chat mới, timeout, giới hạn đồng thời) cần số liệu để chỉnh chứ không thể đoán. Làm tối ưu không có số liệu là ngồi sửa những thứ không phải điểm nghẽn thật.
+
+Sau khi sửa: Sau một tuần, bạn thấy ngay lỗi nào chiếm đa số và sửa đúng chỗ.
+
+Cách làm:
+
+Bảng jobs ở mục 1 đã có t_created/t_sent/t_done/attempt/error. Chỉ cần thêm cột selector_fallback_used (mục 5) và turn_count_at_send (mục 8).
+Một tab “Health” trên dashboard với vài truy vấn SQL: tỉ lệ thành công theo vai, p50/p95 độ trễ, top 5 loại lỗi, số lần retry, số lần dùng selector dự phòng theo ngày.
+Không cần thư viện chart nặng, một bảng đơn giản là đủ.
+17. Embedding/RAG cục bộ
+
+Nghẽn: Khớp từ khóa/alias (mục 9) sẽ bỏ sót khi prompt nhắc tới khái niệm bằng cách diễn đạt khác (“kẻ đã giết thầy của Edor” không chứa tên nào).
+
+Vì sao nên hoãn: Khớp từ khóa nhanh, xác định, dễ debug. Embedding thêm độ phức tạp, phụ thuộc, và kết quả khó giải thích khi sai. Chỉ đáng khi thực sự thấy từ khóa bỏ sót.
+
+Sau khi sửa: Tìm được file liên quan theo nghĩa, không chỉ theo tên.
+
+Cách làm:
+
+Chờ tới khi log (mục 16) hoặc kinh nghiệm cho thấy bỏ sót thường xuyên và canon vượt vài chục file.
+Dùng embedding nhỏ chạy cục bộ (ví dụ sentence-transformers với model đa ngôn ngữ vì canon là tiếng Việt), lưu vector trong SQLite hoặc file .npy. Chọn top-k theo cosine, hợp với kết quả khớp từ khóa chứ không thay thế nó.
+Không cần model 7B để chọn file, quá nặng so với lợi ích.
+18. Timeout thích ứng
+
+Nghẽn: Một timeout cố định. Prompt ngắn thì chờ quá lâu mới biết hỏng, prompt dài cộng lịch sử dài thì bị cắt oan khi vẫn đang sinh bình thường.
+
+Vì sao phải sửa: Gây hai loại sai: phát hiện lỗi chậm, và báo lỗi giả kéo theo retry thừa (rồi retry thừa lại gây thêm tải và rủi ro rate-limit).
+
+Sau khi sửa: Lỗi thật được phát hiện nhanh hơn, ít retry oan.
+
+Cách làm:
+
+Đừng dựa chỉ vào đồng hồ. Tín hiệu tốt hơn là tiến triển: nếu văn bản trong khối phản hồi vẫn đang tăng thì chưa timeout, chỉ timeout khi không có thay đổi trong X giây (idle timeout) hoặc vượt trần tuyệt đối (ví dụ 5 phút).
+Idle timeout ban đầu 20-30 giây, chỉnh dựa trên p95 độ trễ từ mục 16. Chỉ làm sau khi có dữ liệu.
+Gợi ý thứ tự làm và phụ thuộc
+#1 là nền cho #10, #12, #16, #18. Làm đầu tiên.
+#2 là nền cho #12, #13. Làm cùng #1.
+#9 cần #8 (hai việc đi cùng nhau) và cần bạn chuẩn hóa front-matter canon.
+#16 nên làm sớm hơn thứ tự P3 nếu chi phí thấp. Vì nó chỉ là vài truy vấn trên bảng đã có từ #1, và nó cung cấp số liệu cho #8, #18, #7.
+#14 và #17 là các lựa chọn có điều kiện, đừng làm theo thứ tự trong danh sách, hãy làm khi có lý do rõ ràng.
