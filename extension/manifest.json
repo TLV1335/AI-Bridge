@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Team Agent Bridge",
+  "version": "1.1.0",
+  "description": "Biến các đoạn chat Gemini Web thành Subagent tiết kiệm token cho Antigravity",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "http://127.0.0.1:8765/*",
+    "http://localhost:8765/*"
+  ],
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": [
+        "lib/turndown.js",
+        "lib/turndown-plugin-gfm.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
