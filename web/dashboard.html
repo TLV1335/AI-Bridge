@@ -1,0 +1,3379 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Phòng Họp Hội Đồng AI — theo dõi tranh biện, phản biện và tổng kết của 5 chuyên gia.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230284c7'/%3E%3Cpath d='M6 12l10-6 10 6zM8 23h16v2H8zm2-9h2v8h-2zm5 0h2v8h-2zm5 0h2v8h-2z' fill='white'/%3E%3C/svg%3E">
+<title>Phòng Họp Hội Đồng AI — Team Agent War Room</title>
+<style>
+  :root {
+    color-scheme: dark;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+    --bg: #080d1a;
+    --surface: #0f172a;
+    --surface-2: #162033;
+    --surface-3: #1e293b;
+    --border: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(148, 163, 184, 0.28);
+    --text: #f1f5f9;
+    --text-soft: #cbd5e1;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+
+    /* Trạng thái */
+    --ok: #10b981;
+    --ok-soft: rgba(16, 185, 129, 0.14);
+    --warn: #f59e0b;
+    --warn-soft: rgba(245, 158, 11, 0.14);
+    --err: #f43f5e;
+    --err-soft: rgba(244, 63, 94, 0.14);
+
+    /* Màu nhận diện 5 chuyên gia */
+    --c-world: #22d3ee;
+    --c-power: #f59e0b;
+    --c-plot: #a78bfa;
+    --c-qc1: #fb7185;
+    --c-qc2: #f472b6;
+    --c-orch: #38bdf8;
+
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  button, input { font-family: inherit; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.875rem;
+  }
+
+  /* Custom Scrollbar gọn đẹp */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; }
+  }
+
+  /* ================= HEADER ================= */
+  header {
+    min-height: 54px;
+    padding: 7px 16px;
+    background: rgba(11, 17, 32, 0.96);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #0284c7, #6366f1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+  }
+
+  .brand-title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .brand-title h1 {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-segmented {
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .nav-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .nav-seg-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+  .nav-short { display: none; }
+  .nav-seg-btn.active {
+    background: var(--accent-soft);
+    color: #7dd3fc;
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tool-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .tool-btn:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-3);
+    color: #fff;
+  }
+
+  .tool-btn.active {
+    background: rgba(139, 92, 246, 0.2);
+    border-color: rgba(167, 139, 250, 0.55);
+    color: #ddd6fe;
+  }
+
+  .tool-btn.archive-btn {
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.09);
+  }
+  .tool-btn.archive-btn:hover {
+    background: #10b981;
+    color: #022c22;
+    border-color: #10b981;
+  }
+
+  .tool-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .conn-pill {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .conn-pill .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+
+  .conn-pill.on {
+    color: #34d399;
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.1);
+  }
+  .conn-pill.on .status-dot {
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+  }
+  .conn-pill.locked {
+    color: #fbbf24;
+    border-color: rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.1);
+  }
+  .conn-pill.locked .status-dot { background: #f59e0b; }
+
+  /* ================= PAUSE BANNER ================= */
+  .pause-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: linear-gradient(90deg, rgba(185, 28, 28, 0.94), rgba(153, 27, 27, 0.94));
+    border-bottom: 1px solid #f87171;
+    color: #fef2f2;
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .pause-banner.visible { display: flex; }
+  .pause-banner-text { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pause-reason-tag {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(254, 202, 202, 0.45);
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    color: #fecaca;
+  }
+  .btn-resume-queue {
+    background: #10b981;
+    color: #022c22;
+    border: 1px solid #34d399;
+    border-radius: 7px;
+    padding: 6px 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-resume-queue:hover { background: #34d399; }
+
+  /* ================= MAIN 3-COLUMN LAYOUT ================= */
+  .main-layout {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    padding: 10px;
+    gap: 0;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .col {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .col-side { flex: 0 0 auto; }
+  #col-1 { width: 278px; min-width: 210px; max-width: min(38vw, calc((100vw - 480px) / 2)); }
+  #col-2 { flex: 1 1 0%; min-width: 0; background: #0c1324; }
+  #col-3 { width: 350px; min-width: 240px; max-width: min(42vw, calc((100vw - 480px) / 2)); }
+
+  .resizer {
+    width: 10px;
+    cursor: col-resize;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .resizer::after {
+    content: '';
+    width: 2px;
+    height: 36px;
+    border-radius: 2px;
+    background: rgba(148, 163, 184, 0.22);
+    transition: all 0.15s ease;
+  }
+  .resizer:hover::after, .resizer.dragging::after {
+    background: var(--accent);
+    height: 65%;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+  }
+
+  .col-head {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.9);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .col-head-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-soft);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .icon-btn {
+    min-height: 28px;
+    min-width: 28px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover { background: var(--surface-3); color: #fff; border-color: var(--border-strong); }
+
+  .scroll {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  /* ================= COL 1: COUNCIL ROSTER & LOGS ================= */
+  .roster-wrap {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .roster-group-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    padding: 4px 4px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .agent-seat {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    position: relative;
+  }
+
+  .agent-seat:hover {
+    border-color: var(--border-strong);
+    background: #1b2840;
+    transform: translateY(-1px);
+  }
+
+  .agent-seat.selected {
+    border-color: var(--role-color, var(--accent));
+    background: rgba(56, 189, 248, 0.09);
+    box-shadow: 0 0 0 1px var(--role-color, var(--accent));
+  }
+
+  .agent-seat.is-working {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.07);
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid var(--role-color, var(--border));
+    position: relative;
+  }
+
+  .avatar-dot {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--surface-2);
+    background: var(--ok);
+  }
+  .avatar-dot.working {
+    background: var(--warn);
+    animation: pulseRing 1.2s infinite;
+  }
+  .avatar-dot.error { background: var(--err); }
+
+  @keyframes pulseRing {
+    0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+    70% { box-shadow: 0 0 0 7px rgba(245, 158, 11, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+  }
+
+  .seat-body { flex: 1; min-width: 0; }
+  .seat-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f8fafc;
+    overflow-wrap: anywhere;
+  }
+  .seat-status-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .seat-status-tag.idle { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); }
+  .seat-status-tag.working { color: #fcd34d; background: rgba(245, 158, 11, 0.2); }
+  .seat-status-tag.error { color: #fda4af; background: var(--err-soft); }
+
+  .seat-role-sub {
+    display: block;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .seat-live-note {
+    font-size: 11.5px;
+    color: var(--text-soft);
+    margin-top: 5px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.38;
+  }
+
+  /* Logs Drawer gọn bên dưới Cột 1 */
+  .logs-accordion {
+    margin-top: 6px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+
+  .logs-toggle {
+    min-height: 28px;
+    gap: 4px;
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 4px 2px;
+  }
+  .logs-toggle:hover { color: var(--text); }
+
+  .logs-list {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .logs-count, .roster-count { color: var(--muted); font-size: 0.75rem; }
+  .seat-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; margin-top: 4px; }
+
+  .log-row {
+    overflow-wrap: anywhere;
+    font-size: 11.5px;
+    line-height: 1.4;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(2, 6, 23, 0.45);
+    border-left: 2px solid var(--border-strong);
+    color: var(--text-soft);
+  }
+  .log-time { color: var(--muted); font-family: ui-monospace, monospace; font-size: 10.5px; margin-right: 5px; }
+  .log-who { font-weight: 700; color: #7dd3fc; margin-right: 4px; }
+
+  .filter-input {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.875rem;
+  }
+
+  /* ================= COL 2: EXECUTIVE STAGE + DEBATE CHAT ================= */
+  .stage-header {
+    padding: 7px 12px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.98), rgba(12, 19, 36, 0.96));
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .topic-trigger, .topic-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 6px 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-soft);
+    background: var(--surface);
+    text-align: left;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+  .topic-trigger:hover, .topic-option:hover, .topic-option[aria-current="true"] {
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  .topic-trigger[aria-expanded="true"] .topic-chevron { transform: rotate(180deg); }
+  .topic-trigger { flex: 1 1 180px; width: auto; min-width: 0; }
+  .topic-trigger-label { color: #7dd3fc; font-weight: 700; }
+  .topic-tally { color: var(--muted); flex-shrink: 0; }
+  .topic-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .topic-trigger .topic-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topic-picker {
+    position: fixed;
+    inset: auto;
+    width: min(460px, calc(100vw - 24px));
+    margin: 0;
+    padding: 10px;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+  }
+  .topic-picker:popover-open { display: grid; gap: 8px; }
+  .topic-results { display: grid; gap: 4px; overflow-y: auto; max-height: min(42dvh, 320px); padding: 3px; }
+
+  .topic-overview {
+    display: grid;
+    gap: 4px;
+    padding: 7px 9px;
+    border-left: 2px solid var(--accent);
+    background: var(--surface);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+  .topic-overview-title { font-size: 0.875rem; color: var(--text); }
+
+  .brief-verdict-pill {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .bv-pass { background: var(--ok-soft); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+  .bv-revise { background: var(--warn-soft); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+  .bv-block { background: var(--err-soft); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); }
+  .bv-open { background: var(--accent-soft); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+
+  .controls-bar { flex: 1.15 1 210px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .filter-trigger { flex-shrink: 0; }
+  .filter-picker { width: min(270px, calc(100vw - 24px)); }
+  .filter-picker .chip-toggle { justify-content: space-between; text-align: left; min-height: 30px; }
+  .meeting-scale-controls { display: flex; align-items: center; gap: 4px; }
+  .meeting-scale-label { margin-right: auto; color: var(--text-soft); font-size: 0.75rem; }
+  .meeting-scale-controls .icon-btn { justify-content: center; }
+  #meeting-scale-reset { min-width: 54px; }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .search-wrap span.s-ico {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  #search-input {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 36px 6px 30px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 12.5px;
+    outline: none;
+  }
+  #search-input:focus { border-color: var(--accent); }
+  .btn-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 15px;
+    cursor: pointer;
+    display: none;
+    width: 26px;
+    height: 26px;
+  }
+
+  .chip-toggle {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s;
+  }
+  .filter-trigger { min-height: 34px; white-space: nowrap; }
+  .chip-toggle:hover { border-color: var(--accent); color: #fff; }
+  .chip-toggle.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: #7dd3fc;
+  }
+
+  /* ================= DEBATE CHAT FEED ================= */
+  .chat-feed {
+    padding: 10px clamp(8px, 1.6vw, 22px) 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .chat-topic { width: min(100%, 1120px); min-width: 0; margin-inline: auto; flex: 0 0 auto; }
+  .chat-topic, .chat-thread { display: flex; flex-direction: column; gap: 10px; }
+  .chat-thread + .chat-thread { margin-top: 8px; }
+
+  .thread-question {
+    padding: 6px 10px 7px;
+    border-left: 2px solid #818cf8;
+    background: rgba(129, 140, 248, 0.07);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+  .thread-question-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .thread-question-label { font-size: 0.75rem; color: #c7d2fe; }
+  .thread-skip { min-height: 26px; padding-inline: 6px; }
+  .thread-question .md-render > :last-child, .chat-answer > :last-child { margin-bottom: 0; }
+
+  .topic-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0 2px;
+  }
+  .topic-divider::before, .topic-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .topic-divider-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #c4b5fd;
+    background: rgba(139, 92, 246, 0.12);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    padding: 3px 12px;
+    border-radius: 999px;
+    max-width: 90%;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* Chat Row: Trái (Sáng tác) vs Phải (Phản biện QC) */
+  .chat-row {
+    width: min(95%, 990px);
+    min-width: 0;
+  }
+
+  .chat-row.side-create {
+    align-self: flex-start;
+  }
+
+  .chat-row.side-qc {
+    align-self: flex-end;
+  }
+
+  .chat-row.flat-mode {
+    width: 100%;
+  }
+
+  .chat-bubble {
+    min-width: 0;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .chat-row.side-create .chat-bubble {
+    border-left: 3.5px solid var(--role-color, var(--accent));
+    border-top-left-radius: 4px;
+  }
+
+  .chat-row.side-qc .chat-bubble {
+    border-right: 3.5px solid var(--role-color, var(--c-qc1));
+    border-top-right-radius: 4px;
+    background: linear-gradient(180deg, rgba(34, 24, 38, 0.9), rgba(22, 24, 42, 0.94));
+  }
+
+  .chat-row.flat-mode .chat-bubble {
+    border-right: 1px solid var(--border);
+    border-left: 3.5px solid var(--role-color, var(--accent));
+    border-radius: 12px;
+  }
+
+  .chat-bubble:hover {
+    border-color: var(--role-color, var(--border-strong));
+  }
+
+  .bubble-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .bubble-who {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .bubble-who .avatar { width: 25px; height: 25px; border-radius: 6px; font-size: 0.8125rem; }
+  .bubble-meta .icon-btn { padding-inline: 5px; justify-content: center; }
+
+  .chat-answer { font-size: 1rem; line-height: 1.62; }
+  .chat-answer .issues-card { margin-bottom: 12px; }
+  .chat-answer .issue-description { font-size: 0.9375rem; line-height: 1.55; }
+
+  .who-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--role-color, #fff);
+  }
+
+  .verdict-pill {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .vp-PASS { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.45); }
+  .vp-REVISE { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+  .vp-BLOCK { background: rgba(244, 63, 94, 0.22); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
+
+  .bubble-meta {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: ui-monospace, monospace;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .canon-chip {
+    font-size: 10.5px;
+    padding: 1px 7px;
+    border-radius: 5px;
+    background: rgba(99, 102, 241, 0.15);
+    border: 1px solid rgba(129, 140, 248, 0.3);
+    color: #c7d2fe;
+    font-family: ui-monospace, monospace;
+  }
+
+  /* Khung lỗi đang tranh cãi (Issues) */
+  .issues-card {
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.32);
+    border-left: 3px solid #f59e0b;
+    border-radius: 9px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .issues-card.has-high {
+    background: rgba(244, 63, 94, 0.09);
+    border-color: rgba(244, 63, 94, 0.35);
+    border-left-color: #f43f5e;
+  }
+  .issues-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fcd34d;
+  }
+  .issues-card.has-high .issues-title { color: #fda4af; }
+
+  .issue-row {
+    font-size: 12.5px;
+    color: #f1f5f9;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .sev-tag {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .sev-high { background: rgba(244, 63, 94, 0.24); color: #fda4af; }
+  .sev-med { background: rgba(245, 158, 11, 0.24); color: #fcd34d; }
+  .ref-tag {
+    font-size: 11px;
+    font-family: ui-monospace, monospace;
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.12);
+    padding: 0 5px;
+    border-radius: 4px;
+  }
+  .issue-description { display: block; margin-top: 3px; }
+
+  /* Xem trước trong Bảng 5 Góc Nhìn */
+  .digest-lead {
+    font-size: 13.5px;
+    color: #f8fafc;
+    line-height: 1.55;
+  }
+
+  .digest-points {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-left: 0;
+  }
+
+  .digest-points li {
+    font-size: 13px;
+    color: var(--text-soft);
+    line-height: 1.45;
+    padding-left: 16px;
+    position: relative;
+  }
+
+  .digest-points li::before {
+    content: '•';
+    position: absolute;
+    left: 2px;
+    color: var(--role-color, var(--accent));
+    font-weight: 700;
+  }
+
+  .btn-read-more {
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    color: #7dd3fc;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s;
+  }
+  .btn-read-more:hover {
+    background: var(--accent);
+    color: #020617;
+    border-color: var(--accent);
+  }
+
+  /* ================= MATRIX / MANAGER BOARD VIEW (5 GÓC NHÌN) ================= */
+  #msgs-box, #matrix-box { zoom: var(--meeting-scale, 1); }
+
+  .matrix-grid {
+    padding: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(225px, (100% - 24px) / 3)), 1fr));
+    gap: 12px;
+    align-content: start;
+  }
+
+  .matrix-card {
+    min-width: 0;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--role-color, var(--accent));
+    border-radius: 12px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .matrix-card-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 9px;
+  }
+
+  .matrix-card-head .avatar { width: 32px; height: 32px; font-size: 0.9375rem; }
+  .matrix-name { color: var(--role-color); font-size: 0.875rem; }
+  .matrix-meta { color: var(--muted); font-size: 0.75rem; }
+  .matrix-name, .matrix-meta, .matrix-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .matrix-empty {
+    font-size: 12.5px;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .matrix-topic { color: var(--muted); font-size: 0.75rem; }
+  .matrix-card .issue-description,
+  .matrix-card .digest-lead, .matrix-card .digest-points li {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .matrix-card .digest-lead { -webkit-line-clamp: 3; }
+  .matrix-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
+  .matrix-foot .btn-read-more { margin-left: auto; }
+  .matrix-grid > .empty-state { grid-column: 1 / -1; }
+
+  /* ================= COL 3: CONSENSUS RENDERED MARKDOWN ================= */
+  .consensus-body {
+    padding: 14px 16px 28px;
+    font-size: 13.5px;
+    line-height: 1.62;
+    color: var(--text-soft);
+  }
+
+  /* ================= SLIDE-OVER READER DRAWER (ĐỌC CHI TIẾT KHÔNG HÚ HỒN) ================= */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    background: transparent;
+    justify-content: flex-end;
+  }
+  .drawer-backdrop[open] { display: flex; }
+  dialog::backdrop { background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px); }
+  #side-panel[data-side="1"] { justify-content: flex-start; }
+  #side-panel > .col { width: min(400px, 94vw) !important; max-width: none; min-width: 0; flex: none !important; border-radius: 0; }
+
+  .reader-drawer {
+    width: min(760px, 94vw);
+    height: 100%;
+    background: #0d1526;
+    border-left: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    animation: slideInRight 0.18s ease-out;
+  }
+
+  @keyframes slideInRight {
+    from { transform: translateX(36px); opacity: 0.6; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .reader-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: #0b1120;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .reader-who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .reader-title-wrap {
+    min-width: 0;
+  }
+  .reader-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .reader-sub {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .reader-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .reader-tabs {
+    padding: 8px 18px;
+    background: rgba(15, 23, 42, 0.8);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .reader-tab {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .reader-tab:hover { color: #fff; background: rgba(255, 255, 255, 0.04); }
+  .reader-tab.active {
+    background: var(--accent-soft);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #7dd3fc;
+  }
+
+  .reader-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 24px 40px;
+  }
+
+  .reader-content > :is(p, h1, h2, h3, h4, blockquote, ul, ol) { max-width: 70ch; }
+  .chat-bubble, .matrix-card, .md-render { overflow-wrap: anywhere; }
+
+  /* ================= CLEAN MARKDOWN TYPOGRAPHY ================= */
+  .md-render h1, .md-render h2, .md-render h3, .md-render h4 {
+    color: #f8fafc;
+    font-weight: 700;
+    line-height: 1.35;
+    margin: 18px 0 8px;
+  }
+  .md-render h1:first-child, .md-render h2:first-child, .md-render h3:first-child { margin-top: 0; }
+  .md-render h1 { font-size: 18px; padding-bottom: 6px; border-bottom: 1px solid var(--border); color: #7dd3fc; }
+  .md-render h2 { font-size: 15.5px; color: #bae6fd; margin-top: 20px; }
+  .md-render h3 { font-size: 14.5px; color: #e2e8f0; }
+  .md-render h4 { font-size: 13.5px; color: #cbd5e1; }
+
+  .md-render p { margin: 0 0 10px; color: #e2e8f0; }
+  .md-render strong { color: #ffffff; font-weight: 700; }
+  .md-render em { color: #cbd5e1; font-style: italic; }
+
+  .md-render ul, .md-render ol {
+    margin: 6px 0 12px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .md-render li { color: #e2e8f0; line-height: 1.58; }
+
+  .md-render blockquote {
+    margin: 10px 0 12px;
+    padding: 9px 13px;
+    border-left: 3px solid var(--accent);
+    background: rgba(56, 189, 248, 0.08);
+    border-radius: 0 8px 8px 0;
+    color: #e0f2fe;
+  }
+
+  .md-render code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid var(--border);
+    color: #7dd3fc;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  .md-render pre {
+    margin: 10px 0 14px;
+    padding: 12px 14px;
+    background: #020617;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  .md-render pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #cbd5e1;
+    font-size: 12px;
+  }
+
+  .md-render hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 16px 0;
+  }
+
+  .md-table-wrap {
+    overflow-x: auto;
+    margin: 12px 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .md-render table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .md-render th {
+    background: rgba(15, 23, 42, 0.95);
+    color: #7dd3fc;
+    font-weight: 700;
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-strong);
+  }
+  .md-render td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    color: #e2e8f0;
+    vertical-align: top;
+  }
+  .md-render tr:last-child td { border-bottom: none; }
+
+  /* Collapsible Canon file bên trong Reader */
+  .canon-details {
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.7);
+    overflow: hidden;
+  }
+  .canon-details summary {
+    padding: 9px 12px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #c7d2fe;
+    user-select: none;
+  }
+  .canon-details summary:hover { background: rgba(255, 255, 255, 0.04); }
+  .canon-details-body {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+
+  /* ================= HEALTH PANEL ================= */
+  .health-wrap {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .health-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .health-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .health-card-title { font-size: 13.5px; font-weight: 700; color: #7dd3fc; }
+  .health-table-wrap { overflow-x: auto; }
+  .health-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .health-table th {
+    text-align: left;
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .health-table td {
+    padding: 9px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    color: #e2e8f0;
+    vertical-align: middle;
+  }
+  .health-table tr:last-child td { border-bottom: none; }
+
+  .turn-pill {
+    display: inline-block;
+    font-family: ui-monospace, monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ok-soft);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .turn-pill.warn { background: var(--warn-soft); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+  .turn-pill.max { background: var(--err-soft); color: #fda4af; border-color: rgba(244, 63, 94, 0.5); }
+
+  /* ================= EMPTY STATE ================= */
+  .empty-state {
+    margin: auto;
+    max-width: 440px;
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .empty-icon { font-size: 36px; opacity: 0.8; }
+  .empty-title { font-size: 15px; font-weight: 700; color: var(--text); }
+  .empty-desc { font-size: 13px; line-height: 1.55; }
+
+  /* ================= TOKEN AUTH MODAL ================= */
+  .token-overlay {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(440px, calc(100% - 32px));
+    max-width: none;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+  }
+  .token-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .token-card h2 { font-size: 16px; color: var(--accent); }
+  .token-card p { font-size: 13px; color: var(--text-soft); line-height: 1.5; }
+  .token-card code {
+    background: var(--bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #7dd3fc;
+    font-size: 12px;
+  }
+  .token-input {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    color: #fff;
+    font-size: 13px;
+    font-family: ui-monospace, monospace;
+    outline: none;
+  }
+  .token-input:focus { border-color: var(--accent); }
+  .token-error { font-size: 12px; color: #fda4af; min-height: 16px; }
+  .btn-primary {
+    background: var(--accent);
+    color: #020617;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-primary:hover { background: #7dd3fc; }
+
+  /* Toast thông báo nhẹ */
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1e293b;
+    border: 1px solid var(--accent);
+    color: #f8fafc;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 200;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  :where(button, input, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  #search-input:focus-visible, .token-input:focus-visible { outline: 2px solid var(--accent); }
+  .reader-content { font-size: 0.9375rem; line-height: 1.65; }
+
+  @media (max-width: 1180px) {
+    #main-layout > :is(.col-side, .resizer), #btn-focus-mode { display: none; }
+  }
+  @media (max-width: 760px), (max-height: 500px) {
+    html, body { height: auto; overflow: visible; }
+    body { min-height: 100dvh; }
+    .main-layout { flex: 1 0 auto; }
+    #col-2 { height: auto; min-height: 55dvh; }
+    #col-2 > .scroll { overflow: visible; }
+  }
+  @media (max-width: 600px) {
+    header { padding: 8px 10px; gap: 8px; }
+    .header-right { display: contents; }
+    .brand { order: -2; }
+    .conn-pill { order: -1; }
+    .nav-segmented { width: 100%; }
+    .nav-seg-btn { flex: 1; justify-content: center; padding: 5px 4px; font-size: 0.75rem; white-space: normal; }
+    .nav-full { display: none; }
+    .nav-short { display: inline; }
+    .tool-btn, .conn-pill { padding-inline: 6px; }
+    .main-layout { padding: 6px; }
+    .stage-header, .chat-feed, .matrix-grid { padding: 7px; }
+    .topic-trigger, .controls-bar { flex-basis: 100%; }
+    .filter-input, #search-input, .token-input { font-size: 1rem; }
+    .pause-banner { flex-wrap: wrap; padding: 8px 10px; }
+    .reader-drawer { width: 100%; }
+    .reader-head, .reader-tabs, .reader-content { padding-inline: 12px; }
+    .chat-bubble { padding: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">🏛️</div>
+    <div class="brand-title">
+      <h1>Phòng Họp Hội Đồng AI</h1>
+    </div>
+  </div>
+
+  <nav class="nav-segmented" aria-label="Chế độ xem">
+    <button id="nav-debate" class="nav-seg-btn active" aria-current="true" aria-controls="msgs-box" onclick="switchView('debate')"><span aria-hidden="true">💬</span><span class="nav-full">Phòng Tranh Biện</span><span class="nav-short">Tranh biện</span></button>
+    <button id="nav-matrix" class="nav-seg-btn" aria-controls="matrix-box" onclick="switchView('matrix')"><span aria-hidden="true">📊</span><span class="nav-full">Bảng 5 Góc Nhìn</span><span class="nav-short">5 góc nhìn</span></button>
+    <button id="nav-health" class="nav-seg-btn" aria-controls="health-panel" onclick="switchView('health')"><span aria-hidden="true">🩺</span><span class="nav-full">Sức Khỏe Hệ Thống</span><span class="nav-short">Sức khỏe</span></button>
+  </nav>
+
+  <div class="header-right">
+    <button id="btn-top-col1" class="tool-btn" aria-controls="col-1" aria-expanded="false" onclick="toggleCol(1)">◧ Hội đồng</button>
+    <button id="btn-focus-mode" class="tool-btn" aria-pressed="false" onclick="toggleFocusMode()" title="Mở rộng khung đọc">⛶ Tập trung</button>
+    <button id="btn-top-col3" class="tool-btn" aria-controls="col-3" aria-expanded="false" onclick="toggleCol(3)">Tổng kết ◨</button>
+    <button id="btn-archive" class="tool-btn archive-btn" onclick="archiveSession()" title="Lưu toàn bộ phiên họp ra file và làm sạch bảng">💾 Lưu &amp; Dọn</button>
+    <div id="ext-status" class="conn-pill"><span class="status-dot"></span><span>Đang kết nối...</span></div>
+  </div>
+</header>
+
+<div id="pause-banner" class="pause-banner" role="alert">
+  <div class="pause-banner-text">
+    <span>⛔ Hàng đợi đang tạm dừng vì trình duyệt yêu cầu xác minh (CAPTCHA / Rate-limit)</span>
+    <span id="pause-reason-tag" class="pause-reason-tag"></span>
+  </div>
+  <button id="btn-resume-queue" class="btn-resume-queue" onclick="resumeQueue()">▶ Đã xử lý xong — Tiếp tục</button>
+</div>
+
+<div class="main-layout" id="main-layout">
+  <!-- CỘT 1: 5 GHẾ HỘI ĐỒNG -->
+  <aside class="col col-side" id="col-1">
+    <div class="col-head">
+      <div id="roster-title" class="col-head-title">👥 Hội Đồng 5 Chuyên Gia</div>
+      <button class="icon-btn" onclick="toggleCol(1)" title="Đóng hội đồng">✕</button>
+    </div>
+    <div class="scroll">
+      <div class="roster-wrap">
+        <button id="roster-clear" type="button" class="chip-toggle on" onclick="toggleAgentFilter('ALL')" hidden>Bỏ lọc chuyên gia</button>
+        <p id="roster-scope" class="roster-count"></p>
+        <div id="agents-box" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+        <div class="logs-accordion">
+          <button id="logs-toggle" type="button" class="logs-toggle" aria-expanded="false" aria-controls="logs-panel" onclick="toggleLogsAccordion()">
+            <span>📜 Nhật ký kỹ thuật (<span id="logs-count">0</span>)</span>
+            <span id="logs-arrow">▸ Xem</span>
+          </button>
+          <div id="logs-panel" hidden>
+            <input id="logs-search" class="filter-input" type="search" placeholder="Tìm nhật ký..." aria-label="Tìm nhật ký theo chuyên gia hoặc nội dung" oninput="renderLogs()">
+            <div id="logs-match-count" class="logs-count" aria-live="polite"></div>
+            <div id="logs-box" class="logs-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="resizer" id="resizer-1" title="Kéo để chỉnh độ rộng (nhấp đúp để đặt lại)"></div>
+
+  <!-- CỘT 2: KHÔNG GIAN LÀM VIỆC CHÍNH -->
+  <main class="col" id="col-2">
+    <!-- Khu vực Tổng quan Cuộc Họp (hiện ở chế độ Phòng Tranh Biện & Bảng 5 Góc Nhìn) -->
+    <div id="stage-header" class="stage-header">
+      <button id="topic-trigger" type="button" class="topic-trigger" popovertarget="topic-picker" aria-expanded="false" aria-controls="topic-picker">
+        <span id="topic-trigger-label" class="topic-trigger-label">Chủ đề</span><span id="topic-selected" class="topic-name">Tất cả chủ đề</span>
+        <span class="topic-chevron" aria-hidden="true">▾</span>
+      </button>
+      <section id="topic-picker" class="topic-picker" popover aria-label="Chọn chủ đề">
+        <input id="topic-search" class="filter-input" type="search" placeholder="Tìm tên chủ đề..." aria-label="Tìm tên chủ đề" autocomplete="off" autofocus>
+        <div id="topic-overview" class="topic-overview" hidden></div>
+        <div id="topic-match-count" class="topic-tally" aria-live="polite"></div>
+        <div id="topic-results" class="topic-results" aria-label="Kết quả tìm chủ đề"></div>
+      </section>
+      <div class="controls-bar">
+        <div class="search-wrap">
+          <span class="s-ico">🔍</span>
+          <input type="text" id="search-input" placeholder="Tìm từ khóa..." aria-label="Tìm trong phát biểu" autocomplete="off" oninput="onSearchInput(this.value)">
+          <button id="clear-search-btn" class="btn-clear" onclick="clearSearch()" title="Xóa tìm kiếm">&times;</button>
+        </div>
+        <button id="filter-trigger" type="button" class="chip-toggle filter-trigger" popovertarget="filter-picker">Bộ lọc</button>
+        <section id="filter-picker" class="topic-picker filter-picker" popover aria-label="Bộ lọc phát biểu">
+          <button id="btn-sort-order" class="chip-toggle" onclick="toggleSortOrder()" title="Đổi thứ tự hiển thị phát biểu">↑ Cũ → mới</button>
+          <button id="btn-chat-style" class="chip-toggle on" aria-pressed="true" onclick="toggleSplitMode()" title="Sáng tác bên trái, phản biện bên phải">Chia 2 phe</button>
+          <button id="btn-only-issues" class="chip-toggle" aria-pressed="false" onclick="toggleOnlyIssues()">Chỉ phản biện</button>
+          <button id="agent-filter-chip" class="chip-toggle on" onclick="toggleAgentFilter('ALL')" hidden></button>
+          <div class="meeting-scale-controls" role="group" aria-label="Tỷ lệ hiển thị khung họp">
+            <span class="meeting-scale-label" title="Giữ Ctrl và cuộn chuột trong khung họp">Tỷ lệ hiển thị</span>
+            <button type="button" class="icon-btn" aria-label="Thu nhỏ khung họp" onclick="setMeetingScale(meetingScale - 5)">−</button>
+            <button id="meeting-scale-reset" type="button" class="icon-btn" aria-live="polite" title="Trở về 100%" onclick="setMeetingScale(100)">100%</button>
+            <button type="button" class="icon-btn" aria-label="Phóng to khung họp" onclick="setMeetingScale(meetingScale + 5)">+</button>
+          </div>
+          <p id="filter-status" class="topic-tally"></p>
+        </section>
+      </div>
+    </div>
+
+    <!-- View 1: Khung Chat Tranh Biện -->
+    <div id="msgs-box" class="scroll chat-feed" role="region" aria-label="Các phát biểu" tabindex="0"></div>
+
+    <!-- View 2: Bảng 5 Góc Nhìn (Manager Board) -->
+    <div id="matrix-box" class="scroll matrix-grid" role="region" aria-label="Năm góc nhìn" tabindex="0" style="display:none;"></div>
+
+    <!-- View 3: Sức Khỏe Hệ Thống -->
+    <div id="health-panel" class="scroll health-wrap" style="display:none;"></div>
+  </main>
+
+  <div class="resizer" id="resizer-2" title="Kéo để chỉnh độ rộng (nhấp đúp để đặt lại)"></div>
+
+  <!-- CỘT 3: BẢN TỔNG KẾT / ĐỒNG THUẬN -->
+  <aside class="col col-side" id="col-3">
+    <div class="col-head">
+      <div id="consensus-title" class="col-head-title">📋 Bản Tổng Kết Phiên</div>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <button class="icon-btn" onclick="openConsensusReader()" title="Mở rộng đọc Bản Tổng Kết toàn khung">⤢ Đọc rộng</button>
+        <button class="icon-btn" onclick="copyConsensus()" title="Copy nội dung Markdown">📋</button>
+        <button class="icon-btn" onclick="toggleCol(3)" title="Đóng bản tổng kết">✕</button>
+      </div>
+    </div>
+    <div id="consensus-box" class="scroll consensus-body md-render"></div>
+  </aside>
+</div>
+
+<dialog id="side-panel" class="drawer-backdrop" onclick="if (event.target === this) this.close()"></dialog>
+
+<!-- NGĂN ĐỌC CHI TIẾT (SLIDE-OVER READER) -->
+<dialog id="reader-backdrop" class="drawer-backdrop" aria-labelledby="reader-title-text" onclick="if (event.target === this) this.close()">
+  <div class="reader-drawer">
+    <div class="reader-head">
+      <div class="reader-who">
+        <div id="reader-avatar" class="avatar">🤖</div>
+        <div class="reader-title-wrap">
+          <div id="reader-title-text" class="reader-title">Chi tiết phát biểu</div>
+          <div id="reader-sub" class="reader-sub"></div>
+        </div>
+      </div>
+      <div class="reader-actions">
+        <button id="btn-reader-prev" class="icon-btn" onclick="navigateReader(-1)" title="Phát biểu trước (←)">← Trước</button>
+        <button id="btn-reader-next" class="icon-btn" onclick="navigateReader(1)" title="Phát biểu sau (→)">Sau →</button>
+        <button class="icon-btn" onclick="copyReaderContent()" title="Copy Markdown">📋 Copy</button>
+        <button class="icon-btn" onclick="closeReader()" title="Đóng (ESC)" autofocus>✕ Đóng</button>
+      </div>
+    </div>
+    <div id="reader-tabs" class="reader-tabs" role="group" aria-label="Nội dung đọc">
+      <button id="rtab-answer" class="reader-tab active" aria-pressed="true" aria-controls="reader-content" onclick="switchReaderTab('answer')">💬 Nội dung phát biểu</button>
+      <button id="rtab-prompt" class="reader-tab" aria-pressed="false" aria-controls="reader-content" onclick="switchReaderTab('prompt')">🎯 Đề bài &amp; Hồ sơ Canon</button>
+    </div>
+    <div id="reader-content" class="reader-content md-render" role="region" aria-label="Chi tiết" tabindex="0"></div>
+  </div>
+</dialog>
+
+<!-- MODAL XÁC THỰC TOKEN -->
+<dialog id="token-modal" class="token-overlay" aria-labelledby="token-modal-title">
+  <form class="token-card" onsubmit="submitBridgeToken(event)">
+    <h2 id="token-modal-title">🔒 Xác thực Bridge Token</h2>
+    <p>
+      Dashboard đang được bảo vệ cục bộ. Hãy chạy lệnh <code>python3 bridge.py token</code> hoặc lấy mã trong file <code>.bridge_token</code> rồi dán vào đây (chỉ cần nhập 1 lần):
+    </p>
+    <input id="token-input" class="token-input" type="password" placeholder="Dán X-Bridge-Token vào đây..." aria-label="Bridge Token" aria-describedby="token-error" autocomplete="off" required autofocus>
+    <div id="token-error" class="token-error" role="alert"></div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button type="submit" id="token-submit-btn" class="btn-primary">Mở Phòng Họp</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+// ================= CẤU HÌNH VAI TRÒ TRỰC QUAN =================
+const ROLE_PROFILES = {
+  world_architect: {
+    shortName: 'Kiến Trúc Thế Giới',
+    roleDesc: 'Bối cảnh, phe phái & xuyên không',
+    emoji: '🌍',
+    color: '#22d3ee',
+    side: 'create'
+  },
+  power_arbiter: {
+    shortName: 'Trọng Tài Sức Mạnh',
+    roleDesc: 'Cân bằng Mana, kỹ năng & súng đạn',
+    emoji: '⚔️',
+    color: '#f59e0b',
+    side: 'create'
+  },
+  plot_director: {
+    shortName: 'Đạo Diễn Kịch Bản',
+    roleDesc: 'Cốt truyện, nhịp độ & phân cảnh',
+    emoji: '🎬',
+    color: '#a78bfa',
+    side: 'create'
+  },
+  qc1_logic: {
+    shortName: 'Thanh Tra Logic',
+    roleDesc: 'Soi lỗ hổng, dòng thời gian & Canon',
+    emoji: '🕵️',
+    color: '#fb7185',
+    side: 'qc'
+  },
+  qc2_stylist: {
+    shortName: 'Biên Tập Văn Phong',
+    roleDesc: 'Ngôn từ, nhịp câu & hội thoại',
+    emoji: '✒️',
+    color: '#f472b6',
+    side: 'qc'
+  },
+  orchestrator: {
+    shortName: 'Điều Phối Viên',
+    roleDesc: 'Tổng hợp & điều phối hội đồng',
+    emoji: '🧭',
+    color: '#38bdf8',
+    side: 'create'
+  }
+};
+
+function getRoleProfile(agentKey) {
+  const key = (agentKey || '').trim();
+  if (ROLE_PROFILES[key]) return ROLE_PROFILES[key];
+  const info = window.latestAgents && window.latestAgents[key];
+  return {
+    shortName: (info && info.name) ? info.name.split('-')[0].trim() : (key || 'Chuyên gia AI'),
+    roleDesc: (info && info.description) ? info.description : 'Thành viên hội đồng',
+    emoji: '🤖',
+    color: '#38bdf8',
+    side: 'create'
+  };
+}
+
+function getAgentDisplayName(agentKey) {
+  return getRoleProfile(agentKey).shortName;
+}
+
+// ================= BẢO MẬT TOKEN =================
+const STORAGE_BRIDGE_TOKEN = 'team_agent_bridge_token';
+const tokenModal = document.getElementById('token-modal');
+tokenModal.addEventListener('cancel', e => e.preventDefault());
+let authPromptOpen = false;
+
+function getStoredToken() {
+  try { return localStorage.getItem(STORAGE_BRIDGE_TOKEN) || ''; } catch (_) { return ''; }
+}
+function setStoredToken(tok) {
+  try {
+    if (tok) localStorage.setItem(STORAGE_BRIDGE_TOKEN, tok);
+    else localStorage.removeItem(STORAGE_BRIDGE_TOKEN);
+  } catch (_) {}
+}
+function getAuthHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  const tok = getStoredToken();
+  if (tok) h['X-Bridge-Token'] = tok;
+  return h;
+}
+function showTokenModal(msg) {
+  authPromptOpen = true;
+  const st = document.getElementById('ext-status');
+  if (st) {
+    st.className = 'conn-pill locked';
+    st.innerHTML = '<span class="status-dot"></span><span>Cần Token</span>';
+  }
+  const errEl = document.getElementById('token-error');
+  const input = document.getElementById('token-input');
+  errEl.textContent = msg || '';
+  if (!tokenModal.open) {
+    input.value = '';
+    tokenModal.showModal();
+  }
+}
+function hideTokenModal() {
+  authPromptOpen = false;
+  tokenModal.close();
+}
+async function submitBridgeToken(e) {
+  if (e) e.preventDefault();
+  const input = document.getElementById('token-input');
+  const errEl = document.getElementById('token-error');
+  const btn = document.getElementById('token-submit-btn');
+  const tok = (input ? input.value : '').trim();
+  if (!tok) { if (errEl) errEl.textContent = 'Vui lòng nhập mã token.'; return; }
+  if (btn) btn.disabled = true;
+  if (errEl) errEl.textContent = '';
+  try {
+    const res = await fetch('/api/dashboard', { headers: { 'X-Bridge-Token': tok }, credentials: 'same-origin' });
+    if (res.status === 403) {
+      if (errEl) errEl.textContent = 'Token không đúng. Kiểm tra bằng lệnh: python3 bridge.py token';
+      return;
+    }
+    if (!res.ok) { if (errEl) errEl.textContent = `Lỗi kết nối (${res.status}).`; return; }
+    setStoredToken(tok);
+    hideTokenModal();
+    window.location.replace('/?token=' + encodeURIComponent(tok));
+  } catch (err) {
+    if (errEl) errEl.textContent = 'Không thể kết nối server: ' + err.message;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ================= TOAST & CLIPBOARD =================
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  const dialog = document.activeElement.closest('dialog[open]');
+  (dialog || document.body).append(el);
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+async function copyText(text, label) {
+  try {
+    await navigator.clipboard.writeText(text || '');
+    showToast(`✓ Đã copy ${label || 'nội dung'}`);
+  } catch (_) {
+    showToast('Không thể copy tự động trên trình duyệt này');
+  }
+}
+
+// ================= LAYOUT (COLLAPSE / FOCUS / RESIZE) =================
+const STORAGE_COL1_COLLAPSED = 'team_agent_col1_collapsed';
+const STORAGE_COL3_COLLAPSED = 'team_agent_col3_collapsed';
+const STORAGE_COL1_WIDTH = 'team_agent_col1_width';
+const STORAGE_COL3_WIDTH = 'team_agent_col3_width';
+const STORAGE_FOCUS_MODE = 'team_agent_focus_mode';
+const STORAGE_MEETING_SCALE = 'team_agent_meeting_scale';
+const MIN_MEETING_SCALE = 75;
+const MAX_MEETING_SCALE = 175;
+let meetingScale = 100;
+let lastMeetingWheel = -Infinity;
+
+let isCol1Collapsed = false;
+let isCol3Collapsed = false;
+let isFocusMode = false;
+const compactLayout = matchMedia('(max-width: 1180px)');
+const sidePanel = document.getElementById('side-panel');
+const sideColumns = { 1: document.getElementById('col-1'), 3: document.getElementById('col-3') };
+const sideAnchors = { 1: document.getElementById('resizer-1'), 3: document.getElementById('resizer-2') };
+const sideButtons = { 1: document.getElementById('btn-top-col1'), 3: document.getElementById('btn-top-col3') };
+
+function restoreSidePanel() {
+  const which = sidePanel.dataset.side;
+  if (!which || sidePanel.open) return;
+  if (which === '1') sideAnchors[1].before(sideColumns[1]);
+  else sideAnchors[3].after(sideColumns[3]);
+  delete sidePanel.dataset.side;
+  applyLayout();
+}
+sidePanel.addEventListener('close', restoreSidePanel);
+compactLayout.addEventListener('change', () => {
+  if (sidePanel.open) sidePanel.close();
+  restoreSidePanel();
+  applyLayout();
+});
+
+function getStoredBool(key, fallback) {
+  try { const v = localStorage.getItem(key); return v === null ? fallback : v === 'true'; } catch (_) { return fallback; }
+}
+function getStoredInt(key, fallback, min, max) {
+  try {
+    const v = parseInt(localStorage.getItem(key), 10);
+    if (isNaN(v)) return fallback;
+    return Math.min(Math.max(v, min), max);
+  } catch (_) { return fallback; }
+}
+
+function setMeetingScale(value) {
+  meetingScale = Math.min(MAX_MEETING_SCALE, Math.max(MIN_MEETING_SCALE, value));
+  document.getElementById('col-2').style.setProperty('--meeting-scale', meetingScale / 100);
+  const reset = document.getElementById('meeting-scale-reset');
+  reset.textContent = `${meetingScale}%`;
+  reset.setAttribute('aria-label', `Tỷ lệ ${meetingScale}%. Đặt lại 100%`);
+  try { localStorage.setItem(STORAGE_MEETING_SCALE, String(meetingScale)); } catch (_) {}
+}
+
+function onMeetingWheel(event) {
+  if (!event.ctrlKey || !event.deltaY || !event.cancelable) return;
+  event.preventDefault();
+  if (event.timeStamp - lastMeetingWheel < 70) return;
+
+  const next = Math.min(MAX_MEETING_SCALE, Math.max(MIN_MEETING_SCALE, meetingScale + (event.deltaY < 0 ? 5 : -5)));
+  if (next === meetingScale) return;
+  lastMeetingWheel = event.timeStamp;
+
+  const view = event.currentTarget;
+  const anchor = event.target.closest('.chat-answer > *, .thread-question .md-render > *, .chat-row, .matrix-card');
+  const before = anchor?.getBoundingClientRect();
+  setMeetingScale(next);
+  if (before?.height) {
+    const after = anchor.getBoundingClientRect();
+    const fraction = Math.min(1, Math.max(0, (event.clientY - before.top) / before.height));
+    const offset = after.top - before.top + (after.height - before.height) * fraction;
+    if (getComputedStyle(view).overflowY === 'visible') window.scrollBy(0, offset);
+    else view.scrollTop += offset / (meetingScale / 100);
+  }
+  showToast(`Tỷ lệ khung họp ${meetingScale}%`);
+}
+
+function applyLayout() {
+  const bf = document.getElementById('btn-focus-mode');
+  [1, 3].forEach(which => {
+    const collapsed = which === 1 ? isCol1Collapsed : isCol3Collapsed;
+    const visible = compactLayout.matches
+      ? sidePanel.open && sidePanel.dataset.side === String(which)
+      : !isFocusMode && !collapsed;
+    sideColumns[which].hidden = !visible;
+    sideAnchors[which].hidden = !visible || compactLayout.matches;
+    sideButtons[which].classList.toggle('active', visible);
+    sideButtons[which].setAttribute('aria-expanded', String(visible));
+  });
+  bf.classList.toggle('active', isFocusMode);
+  bf.setAttribute('aria-pressed', String(isFocusMode));
+  bf.textContent = isFocusMode ? '⛶ Thoát tập trung' : '⛶ Tập trung';
+}
+
+function toggleCol(which) {
+  if (compactLayout.matches) {
+    if (sidePanel.open) { sidePanel.close(); return; }
+    restoreSidePanel();
+    sidePanel.dataset.side = which;
+    sidePanel.setAttribute('aria-labelledby', which === 1 ? 'roster-title' : 'consensus-title');
+    sidePanel.append(sideColumns[which]);
+    sideColumns[which].hidden = false;
+    sidePanel.showModal();
+    applyLayout();
+    return;
+  }
+  const wasVisible = !sideColumns[which].hidden;
+  const focusWasInside = sideColumns[which].contains(document.activeElement);
+  if (isFocusMode) {
+    isFocusMode = false;
+    try { localStorage.setItem(STORAGE_FOCUS_MODE, 'false'); } catch (_) {}
+  }
+  if (which === 1) {
+    isCol1Collapsed = wasVisible;
+    try { localStorage.setItem(STORAGE_COL1_COLLAPSED, String(isCol1Collapsed)); } catch (_) {}
+  } else if (which === 3) {
+    isCol3Collapsed = wasVisible;
+    try { localStorage.setItem(STORAGE_COL3_COLLAPSED, String(isCol3Collapsed)); } catch (_) {}
+  }
+  applyLayout();
+  if (focusWasInside && wasVisible) sideButtons[which].focus();
+}
+
+function toggleFocusMode() {
+  isFocusMode = !isFocusMode;
+  try { localStorage.setItem(STORAGE_FOCUS_MODE, String(isFocusMode)); } catch (_) {}
+  applyLayout();
+}
+
+function toggleLogsAccordion() {
+  const panel = document.getElementById('logs-panel');
+  panel.hidden = !panel.hidden;
+  document.getElementById('logs-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+  document.getElementById('logs-arrow').textContent = panel.hidden ? '▸ Xem' : '▾ Ẩn';
+  if (!panel.hidden) renderLogs();
+}
+
+function initLayout() {
+  setMeetingScale(getStoredInt(STORAGE_MEETING_SCALE, 100, MIN_MEETING_SCALE, MAX_MEETING_SCALE));
+  document.querySelectorAll('#msgs-box, #matrix-box').forEach(view => {
+    view.addEventListener('wheel', onMeetingWheel, { passive: false });
+  });
+  const col1 = document.getElementById('col-1');
+  const col3 = document.getElementById('col-3');
+  const w1 = getStoredInt(STORAGE_COL1_WIDTH, 278, 210, 520);
+  const w3 = getStoredInt(STORAGE_COL3_WIDTH, 350, 240, 620);
+  if (col1) { col1.style.width = w1 + 'px'; col1.style.flex = `0 0 ${w1}px`; }
+  if (col3) { col3.style.width = w3 + 'px'; col3.style.flex = `0 0 ${w3}px`; }
+  isCol1Collapsed = getStoredBool(STORAGE_COL1_COLLAPSED, false);
+  isCol3Collapsed = getStoredBool(STORAGE_COL3_COLLAPSED, false);
+  isFocusMode = getStoredBool(STORAGE_FOCUS_MODE, false);
+  applyLayout();
+
+  function attachResizer(resizerEl, targetEl, side, storageKey, defaultW, minW, maxW) {
+    if (!resizerEl || !targetEl) return;
+    resizerEl.addEventListener('dblclick', () => {
+      targetEl.style.width = defaultW + 'px';
+      targetEl.style.flex = `0 0 ${defaultW}px`;
+      try { localStorage.setItem(storageKey, String(defaultW)); } catch (_) {}
+    });
+    resizerEl.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startW = targetEl.getBoundingClientRect().width;
+      resizerEl.classList.add('dragging');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      function onMove(ev) {
+        const dx = side === 1 ? (ev.clientX - startX) : (startX - ev.clientX);
+        const cap = Math.min(maxW, Math.max(minW, window.innerWidth - 460));
+        const nw = Math.round(Math.min(Math.max(minW, startW + dx), cap));
+        targetEl.style.width = nw + 'px';
+        targetEl.style.flex = `0 0 ${nw}px`;
+      }
+      function onUp() {
+        resizerEl.classList.remove('dragging');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        const w = parseInt(targetEl.style.width, 10);
+        if (w) { try { localStorage.setItem(storageKey, String(w)); } catch (_) {} }
+      }
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+  }
+
+  attachResizer(document.getElementById('resizer-1'), col1, 1, STORAGE_COL1_WIDTH, 278, 210, 520);
+  attachResizer(document.getElementById('resizer-2'), col3, 3, STORAGE_COL3_WIDTH, 350, 240, 620);
+}
+
+// ================= XỬ LÝ TEXT THÔNG MINH & RENDER MARKDOWN AN TOÀN =================
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Làm sạch các ký tự rác hay gặp khi scrape Markdown từ Gemini Web
+function cleanGeminiText(raw) {
+  if (!raw) return '';
+  return String(raw).replace(/\r\n/g, '\n').split(/(```[\s\S]*?```|`[^`\n]+`)/g).map((part, i) => {
+    if (i % 2) return part;
+    return part
+      .replace(/\\([.\[\]_*#-])/g, '$1')
+      .replace(/→\s*\\+rightarrow\s*→|\\+rightarrow/g, '→')
+      // Dữ liệu cũ đôi lúc có một cụm dễ đọc kẹp giữa hai bản KaTeX giống hệt nhau.
+      .replace(/(?<![\p{L}\p{M}\d])(?=[\p{L}\p{M}\d/]{0,45}[\^~ˊˋ])([\p{L}\p{M}\d/^~ˊˋ]{2,100})([^\n]{1,180}?)\1(?![\p{L}\p{M}\d/^~ˊˋ])/gu,
+        (match, _duplicate, readable) => /\s/.test(readable) && /[^\x00-\x7F]/.test(readable) ? readable : match);
+  }).join('');
+}
+
+function normalizeSearch(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
+}
+
+// Tách sạch khối [CANON: ...] khỏi prompt thực sự để KHÔNG bao giờ làm nổ khung chat
+function parsePromptPacket(rawPrompt) {
+  const text = (rawPrompt || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return { question: '', canonFiles: [] };
+
+  const headerRe = /(?:^|\n)\[(?:CANON|CẬP NHẬT CANON MỚI NHẤT\s*[—-]\s*THAY THẾ BẢN CŨ)\s*:\s*([^\]]+)\]\s*\n/gi;
+  const matches = [];
+  let m;
+  while ((m = headerRe.exec(text)) !== null) {
+    matches.push({
+      start: m.index,
+      contentStart: m.index + m[0].length,
+      name: m[1].trim()
+    });
+  }
+
+  if (matches.length === 0) {
+    return { question: text, canonFiles: [] };
+  }
+
+  const canonFiles = [];
+  let question = '';
+
+  for (let i = 0; i < matches.length; i++) {
+    const cur = matches[i];
+    const end = (i + 1 < matches.length) ? matches[i + 1].start : text.length;
+    let body = text.slice(cur.contentStart, end).trim();
+
+    if (i < matches.length - 1) {
+      // Cắt dấu phân cách --- cuối block Canon trước khi sang file Canon tiếp theo
+      body = body.replace(/\n\s*---\s*$/, '').trim();
+      canonFiles.push({ name: cur.name, content: body });
+    } else {
+      // Block Canon cuối cùng: tách phần câu hỏi người dùng / lệnh debate phía sau
+      const sepMatch = body.match(/\n\n---\n\n(?=(?:CHỦ ĐỀ|ĐỀ BÀI|Tác giả|Hãy |BẮT BUỘC|Vui lòng|YÊU CẦU|CÁC VẤN ĐỀ))/i);
+      if (sepMatch && sepMatch.index !== undefined) {
+        canonFiles.push({ name: cur.name, content: body.slice(0, sepMatch.index).trim() });
+        question = body.slice(sepMatch.index + sepMatch[0].length).trim();
+      } else {
+        const lastSep = body.lastIndexOf('\n\n---\n\n');
+        if (lastSep !== -1) {
+          canonFiles.push({ name: cur.name, content: body.slice(0, lastSep).trim() });
+          question = body.slice(lastSep + 7).trim();
+        } else {
+          const fallbackMatch = body.match(/\n\n(?=(?:CHỦ ĐỀ|ĐỀ BÀI|Tác giả|Hãy |BẮT BUỘC|Vui lòng|YÊU CẦU|CÁC VẤN ĐỀ))/i);
+          if (fallbackMatch && fallbackMatch.index !== undefined) {
+            canonFiles.push({ name: cur.name, content: body.slice(0, fallbackMatch.index).trim() });
+            question = body.slice(fallbackMatch.index).trim();
+          } else {
+            canonFiles.push({ name: cur.name, content: body });
+          }
+        }
+      }
+    }
+  }
+
+  return { question, canonFiles };
+}
+
+// Rút trích bản tóm tắt siêu dễ đọc (TL;DR) từ câu trả lời dài
+function withoutStructuredIssues(cleaned) {
+  const issueHeading = /^(?:#{1,6}\s*|\*{1,2}\s*)?ISSUES\s*:?\s*\*{0,2}\s*:?\s*$/i;
+  const nextHeading = /^(?:#{1,6}\s+|(?:\*{1,2}\s*)?(?:VERDICT|PROPOSED[_\s]+CHANGES|OPEN[_\s]+QUESTIONS)\b)/i;
+  const issueRow = /^(?:(?:[-*+]|\d+[.)])\s*)?\[\s*(?:(?:high|med(?:ium)?|low)\s*\]|ref\s*:)/i;
+  let inIssues = false;
+  let inCode = false;
+  return cleaned.split('\n').filter(line => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) {
+      inCode = !inCode;
+      return !inIssues;
+    }
+    if (inCode) return !inIssues;
+    if (issueHeading.test(trimmed)) { inIssues = true; return false; }
+    if (nextHeading.test(trimmed)) inIssues = false;
+    return !inIssues && !issueRow.test(trimmed);
+  }).join('\n');
+}
+
+function extractAnswerDigest(message) {
+  const cleaned = cleanGeminiText(message.answer).trim();
+  if (!cleaned) {
+    return { lead: 'Chưa có phản hồi.', bullets: [], wordCount: 0 };
+  }
+
+  const words = cleaned.split(/\s+/).filter(Boolean).length;
+  const digestSource = getStructuredIssues(message).length ? withoutStructuredIssues(cleaned) : cleaned;
+  const lines = digestSource.split('\n').map(l => l.trim()).filter(Boolean);
+
+  let lead = '';
+  const bullets = [];
+  const skipMetaRe = /^(##\s*(VERDICT|ISSUES|PROPOSED|OPEN)|VERDICT\s*:|\*\*VERDICT|---+$|\|[-:\s|]+\|$)/i;
+
+  for (const line of lines) {
+    if (skipMetaRe.test(line)) continue;
+    // Bỏ qua dòng bảng markdown thô khi rút tóm tắt
+    if (line.startsWith('|') && line.endsWith('|')) continue;
+
+    // Tiêu đề mục hoặc gạch đầu dòng nổi bật
+    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      const h = stripInlineMd(headingMatch[1]);
+      if (h.length > 6 && bullets.length < 3) {
+        bullets.push(h.length > 135 ? h.slice(0, 132) + '...' : h);
+      }
+      continue;
+    }
+
+    const bulletMatch = line.match(/^(?:[-*+]|\d+[.)])\s+(.+)$/);
+    if (bulletMatch) {
+      const b = stripInlineMd(bulletMatch[1]);
+      if (b.length > 10 && bullets.length < 3) {
+        bullets.push(b.length > 145 ? b.slice(0, 142) + '...' : b);
+      }
+      continue;
+    }
+
+    if (!lead && !line.startsWith('>')) {
+      const plain = stripInlineMd(line);
+      if (plain.length >= 18) {
+        lead = plain.length > 210 ? plain.slice(0, 207) + '...' : plain;
+      }
+    }
+  }
+
+  if (!lead && bullets.length > 0) {
+    lead = bullets.shift();
+  }
+  if (!lead) {
+    const plain = stripInlineMd(lines.filter(line => !skipMetaRe.test(line)).join(' '));
+    lead = plain.length > 210 ? plain.slice(0, 207) + '...' : plain;
+  }
+
+  return {
+    lead,
+    bullets,
+    wordCount: words
+  };
+}
+
+function stripInlineMd(s) {
+  return String(s || '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Render Markdown chuẩn, gọn, chống XSS (zero dependency)
+function renderInlineMd(escapedText) {
+  return escapedText
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+}
+
+function renderMarkdown(raw) {
+  const cleaned = cleanGeminiText(raw || '');
+  if (!cleaned.trim()) return '<p style="color:var(--muted);"><em>(Trống)</em></p>';
+
+  // Tách code blocks trước để không bị xử lý nhầm
+  const codeBlocks = [];
+  const withPlaceholders = cleaned.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(`<pre><code>${escapeHtml(code.trimEnd())}</code></pre>`);
+    return `\n@@CODEBLOCK_${idx}@@\n`;
+  });
+
+  const lines = withPlaceholders.split('\n');
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+  let inTable = false;
+  let tableRows = [];
+
+  function closeLists() {
+    if (inUl) { out.push('</ul>'); inUl = false; }
+    if (inOl) { out.push('</ol>'); inOl = false; }
+  }
+
+  function flushTable() {
+    if (!inTable || tableRows.length === 0) { inTable = false; tableRows = []; return; }
+    const validRows = tableRows.filter(r => !/^\|?[\s:|-]+\|?$/.test(r.trim()));
+    if (validRows.length === 0) { inTable = false; tableRows = []; return; }
+
+    const parseCells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map(c => renderInlineMd(escapeHtml(c.trim())));
+    const headers = parseCells(validRows[0]);
+    const bodyRows = validRows.slice(1).map(parseCells);
+
+    let html = '<div class="md-table-wrap"><table><thead><tr>';
+    headers.forEach(h => { html += `<th>${h}</th>`; });
+    html += '</tr></thead><tbody>';
+    bodyRows.forEach(cells => {
+      html += '<tr>';
+      for (let i = 0; i < headers.length; i++) {
+        html += `<td>${cells[i] || ''}</td>`;
+      }
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    out.push(html);
+    inTable = false;
+    tableRows = [];
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (/^@@CODEBLOCK_(\d+)@@$/.test(trimmed)) {
+      closeLists();
+      flushTable();
+      const idx = parseInt(trimmed.match(/^@@CODEBLOCK_(\d+)@@$/)[1], 10);
+      out.push(codeBlocks[idx] || '');
+      continue;
+    }
+
+    // Table detection
+    if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.split('|').length >= 3) {
+      closeLists();
+      inTable = true;
+      tableRows.push(trimmed);
+      continue;
+    } else if (inTable) {
+      flushTable();
+    }
+
+    if (!trimmed) {
+      closeLists();
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+      closeLists();
+      out.push('<hr>');
+      continue;
+    }
+
+    const hm = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hm) {
+      closeLists();
+      const lvl = hm[1].length;
+      out.push(`<h${lvl}>${renderInlineMd(escapeHtml(hm[2]))}</h${lvl}>`);
+      continue;
+    }
+
+    if (trimmed.startsWith('>')) {
+      closeLists();
+      const q = trimmed.replace(/^>\s?/, '');
+      out.push(`<blockquote>${renderInlineMd(escapeHtml(q))}</blockquote>`);
+      continue;
+    }
+
+    const ulm = trimmed.match(/^[-*+]\s+(.+)$/);
+    if (ulm) {
+      if (inOl) { out.push('</ol>'); inOl = false; }
+      if (!inUl) { out.push('<ul>'); inUl = true; }
+      out.push(`<li>${renderInlineMd(escapeHtml(ulm[1]))}</li>`);
+      continue;
+    }
+
+    const olm = trimmed.match(/^(\d+)[.)]\s+(.+)$/);
+    if (olm) {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (!inOl) { out.push(`<ol start="${olm[1]}">`); inOl = true; }
+      out.push(`<li>${renderInlineMd(escapeHtml(olm[2]))}</li>`);
+      continue;
+    }
+
+    closeLists();
+    out.push(`<p>${renderInlineMd(escapeHtml(trimmed))}</p>`);
+  }
+
+  closeLists();
+  flushTable();
+  return out.join('\n');
+}
+
+// ================= TRẠNG THÁI ỨNG DỤNG =================
+let currentView = 'debate'; // 'debate' | 'matrix' | 'health'
+let currentSearch = '';
+let currentAgentFilter = 'ALL';
+let currentTopicFilter = null;
+let sortNewestFirst = false; // Mặc định Cũ -> Mới như phòng chat thật
+let splitBySide = true;      // Chia 2 phe Trái / Phải
+let onlyIssuesMode = false;
+
+let allRawMessages = [];
+let latestAgentStates = {};
+let latestSelfTestCache = null;
+let latestConsensusRaw = '';
+let lastRenderedConsensus = null;
+let lastRenderedDebateSig = '';
+let lastRenderedTopicsSig = '';
+let lastRenderedRoster = '';
+let lastRenderedTopicOverview = '';
+let lastRenderedLogs = '';
+let latestLogs = [];
+let healthRefreshCounter = 0;
+window.latestAgents = {};
+
+// State cho Reader Drawer
+let readerMode = null; // 'message' | 'consensus'
+let readerMessageList = [];
+let readerSnapshot = [];
+let readerIndex = -1;
+let readerActiveTab = 'answer';
+
+function switchView(viewName) {
+  currentView = viewName;
+  ['debate', 'matrix', 'health'].forEach(v => {
+    const btn = document.getElementById('nav-' + v);
+    btn.classList.toggle('active', v === viewName);
+    if (v === viewName) btn.setAttribute('aria-current', 'true');
+    else btn.removeAttribute('aria-current');
+  });
+  document.getElementById('btn-sort-order').hidden = viewName !== 'debate';
+  document.getElementById('btn-chat-style').hidden = viewName !== 'debate';
+  if (topicPicker.matches(':popover-open')) topicPicker.hidePopover();
+  if (filterPicker.matches(':popover-open')) filterPicker.hidePopover();
+
+  const stageHeader = document.getElementById('stage-header');
+  const msgsBox = document.getElementById('msgs-box');
+  const matrixBox = document.getElementById('matrix-box');
+  const healthPanel = document.getElementById('health-panel');
+
+  const isHealth = viewName === 'health';
+  if (stageHeader) stageHeader.style.display = isHealth ? 'none' : 'flex';
+  if (msgsBox) msgsBox.style.display = viewName === 'debate' ? 'flex' : 'none';
+  if (matrixBox) matrixBox.style.display = viewName === 'matrix' ? 'grid' : 'none';
+  if (healthPanel) healthPanel.style.display = isHealth ? 'flex' : 'none';
+
+  if (isHealth) {
+    loadHealthMetrics();
+  } else {
+    lastRenderedDebateSig = '';
+    renderMainContent();
+  }
+}
+
+function onSearchInput(val) {
+  currentSearch = normalizeSearch(val);
+  const clr = document.getElementById('clear-search-btn');
+  if (clr) clr.style.display = currentSearch ? 'inline-block' : 'none';
+  renderMainContent(true);
+}
+
+function clearSearch() {
+  const inp = document.getElementById('search-input');
+  if (inp) { inp.value = ''; inp.focus(); }
+  currentSearch = '';
+  const clr = document.getElementById('clear-search-btn');
+  if (clr) clr.style.display = 'none';
+  renderMainContent(true);
+}
+
+function selectTopic(topic) {
+  currentTopicFilter = topic;
+  if (topicPicker.matches(':popover-open')) {
+    topicPicker.hidePopover();
+    topicTrigger.focus();
+  }
+  lastRenderedDebateSig = '';
+  renderTopicsBar();
+  renderRoster();
+  renderMainContent(true);
+}
+
+function toggleAgentFilter(roleKey) {
+  const focused = document.activeElement;
+  const inRoster = sideColumns[1].contains(focused);
+  currentAgentFilter = (currentAgentFilter === roleKey) ? 'ALL' : roleKey;
+  lastRenderedDebateSig = '';
+  renderRoster();
+  if (currentView === 'health' && inRoster) switchView('debate');
+  else if (currentView !== 'health') renderMainContent(true);
+  if (inRoster && sidePanel.open) sidePanel.close();
+  else if (focused.id === 'agent-filter-chip') document.getElementById('btn-only-issues').focus();
+  else if (focused.id === 'roster-clear') document.querySelector('.agent-seat').focus();
+  else if (focused.matches('.agent-seat')) {
+    document.querySelector(`#agents-box [data-agent="${CSS.escape(roleKey)}"]`)?.focus();
+  }
+}
+
+function toggleSortOrder() {
+  sortNewestFirst = !sortNewestFirst;
+  const btn = document.getElementById('btn-sort-order');
+  if (btn) {
+    btn.textContent = sortNewestFirst ? '↓ Mới → cũ' : '↑ Cũ → mới';
+    btn.classList.toggle('on', sortNewestFirst);
+  }
+  lastRenderedDebateSig = '';
+  renderMainContent(true);
+}
+
+function toggleSplitMode() {
+  splitBySide = !splitBySide;
+  const btn = document.getElementById('btn-chat-style');
+  btn.classList.toggle('on', splitBySide);
+  btn.setAttribute('aria-pressed', String(splitBySide));
+  lastRenderedDebateSig = '';
+  renderMainContent();
+}
+
+function toggleOnlyIssues() {
+  onlyIssuesMode = !onlyIssuesMode;
+  const btn = document.getElementById('btn-only-issues');
+  btn.classList.toggle('on', onlyIssuesMode);
+  btn.setAttribute('aria-pressed', String(onlyIssuesMode));
+  lastRenderedDebateSig = '';
+  renderMainContent(true);
+}
+
+// ================= PHÂN TÍCH TỔNG QUAN CUỘC HỌP =================
+function issueSeverity(issue) {
+  return String(issue.severity || issue.level || '').toLowerCase();
+}
+function getStructuredIssues(message) {
+  return Array.isArray(message.issues) ? message.issues.filter(issue => issue && typeof issue === 'object') : [];
+}
+function getImportantIssues(message) {
+  return getStructuredIssues(message).filter(issue => ['high', 'med', 'medium'].includes(issueSeverity(issue)));
+}
+
+function topicName(message) {
+  return (message.topic || '').trim() || 'Chung';
+}
+
+const topicTrigger = document.getElementById('topic-trigger');
+const topicPicker = document.getElementById('topic-picker');
+const topicSearch = document.getElementById('topic-search');
+const topicResults = document.getElementById('topic-results');
+const topicOverview = document.getElementById('topic-overview');
+const filterTrigger = document.getElementById('filter-trigger');
+const filterPicker = document.getElementById('filter-picker');
+let topicCounts = new Map();
+
+function positionPicker(picker, trigger) {
+  if (!picker.matches(':popover-open')) return;
+  const anchor = trigger.getBoundingClientRect();
+  if (anchor.bottom < 0 || anchor.top > innerHeight) { picker.hidePopover(); return; }
+  const { offsetWidth, offsetHeight } = picker;
+  const left = picker === filterPicker ? anchor.right - offsetWidth : anchor.left;
+  picker.style.left = `${Math.max(8, Math.min(left, innerWidth - offsetWidth - 8))}px`;
+  picker.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, innerHeight - offsetHeight - 8))}px`;
+}
+
+function positionStagePickers() {
+  positionPicker(topicPicker, topicTrigger);
+  positionPicker(filterPicker, filterTrigger);
+}
+
+function renderTopicResults() {
+  const words = normalizeSearch(topicSearch.value).split(/\s+/);
+  const entries = [...topicCounts].filter(([name]) => {
+    const searchName = normalizeSearch(name);
+    return words.every(word => searchName.includes(word));
+  });
+  const active = document.activeElement;
+  const restoreOptionFocus = topicResults.contains(active);
+  const optionHtml = (name, count) => `<button type="button" class="topic-option" ${name === null ? '' : `data-topic="${escapeHtml(name)}"`} aria-current="${name === currentTopicFilter}">
+    <span class="topic-name">${escapeHtml(name ?? 'Tất cả chủ đề')}</span><span class="topic-tally" aria-label="${count} phát biểu">${count}</span>
+  </button>`;
+  const html = (words[0] ? '' : optionHtml(null, allRawMessages.length)) + entries.map(([name, count]) => optionHtml(name, count)).join('');
+  if (topicResults.innerHTML !== html) {
+    topicResults.innerHTML = html || '<p class="topic-tally">Không tìm thấy chủ đề khớp.</p>';
+    if (restoreOptionFocus) {
+      const option = [...topicResults.querySelectorAll('button')].find(btn => btn.dataset.topic === active.dataset.topic);
+      (option || topicSearch).focus();
+    }
+  }
+  document.getElementById('topic-match-count').textContent = `${entries.length}/${topicCounts.size} chủ đề`;
+  topicOverview.hidden = Boolean(words[0]) || !topicCounts.size;
+  positionPicker(topicPicker, topicTrigger);
+}
+
+topicPicker.addEventListener('beforetoggle', e => {
+  const opening = e.newState === 'open';
+  topicTrigger.setAttribute('aria-expanded', String(opening));
+  if (opening) {
+    topicSearch.value = '';
+    renderTopicResults();
+    topicResults.scrollTop = 0;
+  }
+});
+topicPicker.addEventListener('toggle', positionStagePickers);
+filterPicker.addEventListener('toggle', positionStagePickers);
+window.addEventListener('resize', positionStagePickers);
+window.addEventListener('scroll', positionStagePickers, { passive: true });
+topicSearch.addEventListener('input', () => { renderTopicResults(); topicResults.scrollTop = 0; });
+topicResults.addEventListener('click', e => {
+  const option = e.target.closest('.topic-option');
+  if (option) selectTopic(option.dataset.topic ?? null);
+});
+topicPicker.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    topicPicker.hidePopover();
+    topicTrigger.focus();
+    return;
+  }
+  const options = [...topicResults.querySelectorAll('.topic-option')];
+  if (e.key === 'Enter' && e.target === topicSearch) {
+    e.preventDefault();
+    if (options.length) selectTopic(options[0].dataset.topic ?? null);
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const index = options.indexOf(e.target);
+    const next = e.key === 'ArrowDown' ? index + 1 : index - 1;
+    if (next < 0) topicSearch.focus();
+    else options[next]?.focus();
+  }
+});
+
+function renderTopicsBar() {
+  const counts = new Map();
+  for (let i = allRawMessages.length - 1; i >= 0; i--) {
+    const name = topicName(allRawMessages[i]);
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  if (currentTopicFilter !== null && !counts.has(currentTopicFilter)) currentTopicFilter = null;
+  const sig = JSON.stringify([currentTopicFilter, [...counts]]);
+  if (sig === lastRenderedTopicsSig) return;
+  lastRenderedTopicsSig = sig;
+  topicCounts = counts;
+  const selected = document.getElementById('topic-selected');
+  const latestTopic = counts.keys().next().value;
+  selected.textContent = currentTopicFilter ?? latestTopic ?? 'Tất cả chủ đề';
+  document.getElementById('topic-trigger-label').textContent = currentTopicFilter === null && latestTopic ? 'Tất cả · Mới nhất' : 'Chủ đề';
+  selected.title = selected.textContent;
+  if (topicPicker.matches(':popover-open')) renderTopicResults();
+}
+
+function getTopicScopedMessages() {
+  return currentTopicFilter === null ? allRawMessages : allRawMessages.filter(m => topicName(m) === currentTopicFilter);
+}
+
+function getFilteredMessages() {
+  return getTopicScopedMessages().filter(m => {
+    if (currentAgentFilter !== 'ALL') {
+      const ag = (m.agent || '').toLowerCase();
+      if (ag !== currentAgentFilter.toLowerCase()) return false;
+    }
+    if (onlyIssuesMode) {
+      const v = String(m.verdict || '').toUpperCase();
+      const hasIss = getImportantIssues(m).length > 0;
+      if (!hasIss && v !== 'REVISE' && v !== 'BLOCK') return false;
+    }
+    if (currentSearch) {
+      const blob = normalizeSearch([
+        m.agent, getAgentDisplayName(m.agent), m.topic, m.round_note, m.prompt, m.answer
+      ].join(' '));
+      if (!blob.includes(currentSearch)) return false;
+    }
+    return true;
+  });
+}
+
+const CREATIVE_ROLES = ['world_architect', 'power_arbiter', 'plot_director'];
+const QC_ROLES = ['qc1_logic', 'qc2_stylist'];
+const COUNCIL_ROLES = [...CREATIVE_ROLES, ...QC_ROLES];
+
+function renderTopicOverview() {
+  const latestMessage = allRawMessages.at(-1);
+  const activeTopic = currentTopicFilter ?? (latestMessage ? topicName(latestMessage) : null);
+  const scoped = allRawMessages.filter(m => topicName(m) === activeTopic);
+  const latestByRole = new Map(scoped.map(m => [m.agent, m]));
+  const responses = COUNCIL_ROLES.map(role => latestByRole.get(role)).filter(Boolean);
+  const issues = responses.flatMap(getImportantIssues);
+  const totalHigh = issues.filter(issue => issueSeverity(issue) === 'high').length;
+  const totalMed = issues.length - totalHigh;
+  const verdicts = responses.map(m => String(m.verdict || '').trim().toUpperCase());
+  let badgeClass = 'bv-open';
+  let badgeText = scoped.length ? `${responses.length}/5 đã góp ý` : 'Chờ phát biểu';
+
+  if (totalHigh || verdicts.includes('BLOCK')) {
+    badgeClass = 'bv-block';
+    badgeText = totalHigh ? `${totalHigh} lỗi nặng` : 'Có phản đối';
+  } else if (totalMed || verdicts.includes('REVISE')) {
+    badgeClass = 'bv-revise';
+    badgeText = totalMed ? `${totalMed} lỗi vừa` : 'Cần chỉnh sửa';
+  } else if (QC_ROLES.every(role => String(latestByRole.get(role)?.verdict || '').trim().toUpperCase() === 'PASS')) {
+    badgeClass = 'bv-pass';
+    badgeText = 'QC đồng ý';
+  }
+
+  const summary = activeTopic === null ? '' : `
+    <p class="topic-tally">${currentTopicFilter === null ? 'Chủ đề mới nhất' : 'Chủ đề đang xem'}</p>
+    <strong class="topic-overview-title">${escapeHtml(activeTopic)}</strong>
+    <p class="topic-tally"><span class="brief-verdict-pill ${badgeClass}">${escapeHtml(badgeText)}</span> · ${scoped.length} phát biểu</p>
+  `;
+  if (summary === lastRenderedTopicOverview) return;
+  lastRenderedTopicOverview = summary;
+  topicOverview.innerHTML = summary;
+  topicOverview.hidden = !summary || Boolean(normalizeSearch(topicSearch.value));
+}
+
+// ================= RENDER CỘT 1: HỘI ĐỒNG 5 CHUYÊN GIA =================
+function renderRoster() {
+  const box = document.getElementById('agents-box');
+  const counts = new Map();
+  for (const message of getTopicScopedMessages()) {
+    counts.set(message.agent, (counts.get(message.agent) || 0) + 1);
+  }
+  document.getElementById('roster-clear').hidden = currentAgentFilter === 'ALL';
+  const scope = document.getElementById('roster-scope');
+  const scopeLabel = currentTopicFilter === null ? 'Phát biểu trong phiên' : 'Phát biểu trong chủ đề đang xem';
+  if (scope.textContent !== scopeLabel) scope.textContent = scopeLabel;
+
+  function buildSeat(roleKey) {
+    const prof = getRoleProfile(roleKey);
+    const state = latestAgentStates[roleKey] || {};
+    const status = state.status === 'working' || state.status === 'error' ? state.status : 'idle';
+    const statusText = { working: 'Đang xử lý', error: 'Có lỗi', idle: 'Sẵn sàng' }[status];
+    const selected = currentAgentFilter === roleKey;
+    const count = counts.get(roleKey) || 0;
+    const note = [state.note, state.updated_at].filter(Boolean).join(' · ');
+
+    return `
+      <button type="button" class="agent-seat ${status === 'working' ? 'is-working' : ''} ${selected ? 'selected' : ''}"
+           style="--role-color:${prof.color};" data-agent="${roleKey}" aria-pressed="${selected}"
+           onclick="toggleAgentFilter(this.dataset.agent)" title="Lọc phát biểu của ${escapeHtml(prof.shortName)}">
+        <span class="avatar" aria-hidden="true">
+          <span>${prof.emoji}</span><span class="avatar-dot ${status}"></span>
+        </span>
+        <span class="seat-body">
+          <span class="seat-name">${escapeHtml(prof.shortName)}</span>
+          <span class="seat-role-sub" title="${escapeHtml(prof.roleDesc)}">${escapeHtml(prof.roleDesc)}</span>
+          <span class="seat-meta">
+            <span class="seat-status-tag ${status}">${statusText}</span>
+            <span class="roster-count" title="${currentTopicFilter === null ? 'Trong phiên' : 'Trong chủ đề'}">${count} phát biểu</span>
+          </span>
+          ${status !== 'idle' && note ? `<span class="seat-live-note" title="${escapeHtml(note)}">${escapeHtml(note)}</span>` : ''}
+        </span>
+      </button>
+    `;
+  }
+
+  const html = `
+    <div class="roster-group-label">◀ Sáng tác &amp; cân bằng</div>
+    ${CREATIVE_ROLES.map(buildSeat).join('')}
+    <div class="roster-group-label">Kiểm soát &amp; phản biện ▶</div>
+    ${QC_ROLES.map(buildSeat).join('')}
+  `;
+  if (html === lastRenderedRoster) return;
+  lastRenderedRoster = html;
+  const focused = box.contains(document.activeElement) ? document.activeElement.dataset.agent : '';
+  box.innerHTML = html;
+  if (focused) box.querySelector(`[data-agent="${CSS.escape(focused)}"]`)?.focus();
+}
+
+function renderLogs() {
+  const query = normalizeSearch(document.getElementById('logs-search').value);
+  const matched = latestLogs.filter(log => normalizeSearch(`${getAgentDisplayName(log.agent)} ${log.agent} ${log.note}`).includes(query));
+  const count = document.getElementById('logs-match-count');
+  const label = `${matched.length}/${latestLogs.length} mục gần nhất`;
+  if (count.textContent !== label) count.textContent = label;
+  const html = matched.map(log => `
+    <div class="log-row">
+      <span class="log-time">${escapeHtml(log.time)}</span>
+      <span class="log-who">${escapeHtml(getAgentDisplayName(log.agent))}</span>
+      <span>${escapeHtml(log.note)}</span>
+    </div>
+  `).join('') || `<p class="topic-tally">${query ? 'Không có mục nhật ký khớp.' : 'Chưa có nhật ký.'}</p>`;
+  if (lastRenderedLogs !== html) {
+    lastRenderedLogs = html;
+    document.getElementById('logs-box').innerHTML = html;
+  }
+}
+
+// ================= RENDER CỘT 2: KHUNG CHAT & BẢNG 5 GÓC NHÌN =================
+function buildIssuesHtml(message, preview = false) {
+  const issues = preview ? getImportantIssues(message) : getStructuredIssues(message);
+  if (!issues.length) return '';
+  const hasHigh = issues.some(issue => issueSeverity(issue) === 'high');
+  const rows = (preview ? issues.slice(0, 1) : issues).map(issue => {
+    const severity = issueSeverity(issue);
+    const tags = { high: 'Nặng', med: 'Vừa', medium: 'Vừa', low: 'Nhẹ' };
+    const tag = Object.hasOwn(tags, severity) ? tags[severity] : 'Ghi chú';
+    const ref = issue.ref || issue.source || '';
+    const description = issue.description || issue.text || issue.message || issue.detail || '';
+    return `
+      <div class="issue-row">
+        <span class="sev-tag sev-${severity === 'high' ? 'high' : 'med'}">${tag}</span>
+        ${!preview && ref ? `<span class="ref-tag">${renderInlineMd(escapeHtml(cleanGeminiText(ref)))}</span>` : ''}
+        <span class="issue-description">${renderInlineMd(escapeHtml(cleanGeminiText(description)))}</span>
+      </div>
+    `;
+  }).join('');
+  return `
+    <div class="issues-card ${hasHigh ? 'has-high' : ''}">
+      <div class="issues-title">🚨 Phản biện · ${issues.length} vấn đề</div>
+      ${rows}
+    </div>
+  `;
+}
+
+function verdictLabelHtml(verdict, compact = false) {
+  const v = String(verdict || '').trim().toUpperCase();
+  if (!v) return '';
+  if (v === 'PASS') return `<span class="verdict-pill vp-PASS">${compact ? 'Đồng ý' : '✅ ĐỒNG Ý (PASS)'}</span>`;
+  if (v === 'REVISE') return `<span class="verdict-pill vp-REVISE">${compact ? 'Cần sửa' : '⚠️ CẦN SỬA (REVISE)'}</span>`;
+  if (v === 'BLOCK') return `<span class="verdict-pill vp-BLOCK">${compact ? 'Phản đối' : '⛔ CHẶN LỖI (BLOCK)'}</span>`;
+  return `<span class="verdict-pill" style="background:var(--accent-soft);color:#7dd3fc;">${escapeHtml(v)}</span>`;
+}
+
+function renderMessageAnswer(message) {
+  const issues = buildIssuesHtml(message);
+  let body = cleanGeminiText(message.answer || '*(Chưa có phản hồi)*');
+  if (issues) body = withoutStructuredIssues(body);
+  const verdictLine = body.trimStart().match(/^(?:#{1,6}[ \t]*|\*{1,2})?VERDICT:[ \t]*(PASS|REVISE|BLOCK)\*{0,2}[ \t]*(?:\n|$)/i);
+  if (verdictLine && verdictLine[1].toUpperCase() === String(message.verdict || '').trim().toUpperCase()) {
+    body = body.trimStart().slice(verdictLine[0].length);
+  }
+  return issues + (body.trim() ? renderMarkdown(body) : '');
+}
+
+function threadQuestion(text, topic) {
+  // Đề bài gốc nằm trước phần tổng hợp gửi riêng cho QC trong lượt brainstorm.
+  const original = text.match(/^CHỦ ĐỀ BRAINSTORM:[^\n]*\n+ĐỀ BÀI GỐC:[ \t]*\n([\s\S]+?)\n{2,}TỔNG HỢP Ý KIẾN CÁC VAI:[ \t]*(?:\n|$)/i);
+  if (original) return original[1].trim();
+  const heading = text.match(/^CHỦ ĐỀ:[ \t]*([^\n]+)\n/i);
+  return heading?.[1].trim() === topic ? text.slice(heading[0].length).trim() : text;
+}
+
+function skipToReplies(button) {
+  const firstReply = button.closest('.chat-thread').querySelector('.chat-row');
+  firstReply.focus({ preventScroll: true });
+  firstReply.scrollIntoView({ block: 'start' });
+}
+
+function renderMainContent(resetScroll = false) {
+  renderTopicOverview();
+  const agentChip = document.getElementById('agent-filter-chip');
+  agentChip.hidden = currentAgentFilter === 'ALL';
+  if (!agentChip.hidden) {
+    const label = `${getAgentDisplayName(currentAgentFilter)} ×`;
+    if (agentChip.textContent !== label) agentChip.textContent = label;
+    agentChip.setAttribute('aria-label', `Bỏ lọc ${getAgentDisplayName(currentAgentFilter)}`);
+  }
+  const filterCount = Number(onlyIssuesMode) + Number(currentAgentFilter !== 'ALL');
+  const filterLabel = filterCount ? `Bộ lọc · ${filterCount}` : 'Bộ lọc';
+  if (filterTrigger.textContent !== filterLabel) filterTrigger.textContent = filterLabel;
+  filterTrigger.classList.toggle('on', filterCount > 0);
+
+  const filtered = getFilteredMessages();
+  const ordered = sortNewestFirst ? filtered.slice().reverse() : filtered.slice();
+
+  const statusEl = document.getElementById('filter-status');
+  if (statusEl) {
+    statusEl.textContent = filtered.length === allRawMessages.length
+      ? `${allRawMessages.length} phát biểu`
+      : `Đang hiện ${filtered.length}/${allRawMessages.length}`;
+  }
+
+  const sig = `${currentView}|${currentTopicFilter}|${currentAgentFilter}|${currentSearch}|${sortNewestFirst}|${splitBySide}|${onlyIssuesMode}|` +
+    ordered.map(m => `${m.id}_${m.time}_${m.verdict || ''}_${(m.issues || []).length}_${(m.answer || '').length}`).join(';');
+
+  if (sig === lastRenderedDebateSig) return;
+  lastRenderedDebateSig = sig;
+
+  if (currentView === 'matrix') {
+    readerMessageList = ordered;
+    renderMatrixView(filtered);
+    return;
+  }
+
+  const msgsBox = document.getElementById('msgs-box');
+  if (!msgsBox) return;
+  readerMessageList = [];
+
+  if (allRawMessages.length === 0) {
+    msgsBox.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🏛️</div>
+        <div class="empty-title">Phòng họp đang sẵn sàng</div>
+        <div class="empty-desc">
+          Chưa có cuộc tranh luận nào trong phiên này.<br>
+          Khi bạn chạy lệnh <code>bridge.py debate</code> hoặc <code>ask</code>, ý kiến của 5 chuyên gia sẽ tự động chia 2 phe và tóm tắt rõ ràng tại đây.
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (ordered.length === 0) {
+    msgsBox.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-title">Không có phát biểu nào khớp bộ lọc</div>
+        <div class="empty-desc">Thử đổi chủ đề, bỏ lọc chuyên gia hoặc xóa từ khóa tìm kiếm.</div>
+      </div>
+    `;
+    return;
+  }
+
+  const topics = new Map();
+  for (const message of ordered) {
+    const topic = topicName(message);
+    const packet = parsePromptPacket(message.prompt);
+    const question = threadQuestion(packet.question, topic);
+    if (!topics.has(topic)) topics.set(topic, new Map());
+    const threads = topics.get(topic);
+    if (!threads.has(question)) threads.set(question, []);
+    threads.get(question).push({ message, canonFiles: packet.canonFiles });
+  }
+
+  const previousScroll = msgsBox.scrollTop;
+  const wasNearBottom = msgsBox.scrollHeight - previousScroll - msgsBox.clientHeight < 120;
+  const hadMessages = Boolean(msgsBox.firstElementChild?.matches('.chat-topic'));
+  const previousLatest = msgsBox.dataset.latestMessage;
+  const latest = String(filtered.at(-1).id ?? '');
+  msgsBox.dataset.latestMessage = latest;
+
+  msgsBox.innerHTML = [...topics].map(([topic, threads]) => `
+    <section class="chat-topic" aria-label="${escapeHtml(topic)}">
+      ${currentTopicFilter === null ? `<h2 class="topic-divider"><span class="topic-divider-label">${escapeHtml(topic)}</span></h2>` : ''}
+      ${[...threads].map(([question, replies]) => `
+        <div class="chat-thread">
+          ${question ? `<div class="thread-question">
+            <div class="thread-question-head">
+              <strong class="thread-question-label">${replies.length > 1 ? 'Đề bài chung' : 'Đề bài'}</strong>
+              ${question.length > 450 ? '<button type="button" class="icon-btn thread-skip" onclick="skipToReplies(this)">Đến câu trả lời ↓</button>' : ''}
+            </div>
+            <div class="md-render">${renderMarkdown(question)}</div>
+          </div>` : ''}
+          ${replies.map(({ message, canonFiles }) => renderChatReply(message, canonFiles)).join('')}
+        </div>`).join('')}
+    </section>`).join('');
+
+  const followLatest = hadMessages ? wasNearBottom && latest !== previousLatest : currentTopicFilter === null;
+  if (resetScroll) {
+    msgsBox.scrollTop = 0;
+  } else if (!sortNewestFirst && latest && followLatest) {
+    const reply = msgsBox.querySelector(`[data-message-id="${CSS.escape(latest)}"]`)?.closest('.chat-row');
+    const target = hadMessages ? reply : reply?.closest('.chat-thread');
+    if (target) {
+      const offset = target.getBoundingClientRect().top - msgsBox.getBoundingClientRect().top - 8;
+      msgsBox.scrollTop += offset / (meetingScale / 100);
+    }
+  }
+}
+
+function renderChatReply(message, canonFiles) {
+  const index = readerMessageList.push(message) - 1;
+  const role = getRoleProfile(message.agent);
+  const position = splitBySide ? (role.side === 'qc' ? 'side-qc' : 'side-create') : 'flat-mode';
+  const canonLabel = `${canonFiles.length} hồ sơ Canon`;
+  const name = escapeHtml(role.shortName);
+  return `
+    <article class="chat-row ${position}" style="--role-color:${role.color}" tabindex="-1">
+      <div class="chat-bubble">
+        <div class="bubble-head">
+          <div class="bubble-who">
+            <span class="avatar" aria-hidden="true">${role.emoji}</span>
+            <h3 class="who-name">${name}</h3>
+            ${verdictLabelHtml(message.verdict, true)}
+          </div>
+          <div class="bubble-meta">
+            ${message.time ? `<time>${escapeHtml(message.time)}</time>` : ''}
+            ${canonFiles.length ? `<button type="button" class="icon-btn" title="${escapeHtml(`${canonLabel}\n${canonFiles.map(file => file.name).join('\n')}`)}"
+              data-canon-message-id="${escapeHtml(message.id)}" aria-label="${canonLabel} của ${name}" onclick="openMessageReader(${index}, 'prompt')">📚</button>` : ''}
+            <button type="button" class="icon-btn" data-message-id="${escapeHtml(message.id)}" aria-label="Mở ngăn đọc phát biểu của ${name}"
+              title="Mở ngăn đọc" onclick="openMessageReader(${index})">↗</button>
+          </div>
+        </div>
+        <div class="chat-answer md-render">${renderMessageAnswer(message)}</div>
+      </div>
+    </article>`;
+}
+
+function renderMatrixView(filteredMsgs) {
+  const box = document.getElementById('matrix-box');
+  if (!box) return;
+  if (!filteredMsgs.length) {
+    box.innerHTML = '<div class="empty-state"><div class="empty-title">Chưa có góc nhìn khớp bộ lọc</div></div>';
+    return;
+  }
+
+  const roles = currentAgentFilter === 'ALL' ? COUNCIL_ROLES : [currentAgentFilter];
+  const latestByRole = new Map(filteredMsgs.map(m => [m.agent, m]));
+
+  box.innerHTML = roles.map(roleKey => {
+    const prof = getRoleProfile(roleKey);
+    const msg = latestByRole.get(roleKey);
+    const msgIdx = msg ? readerMessageList.indexOf(msg) : -1;
+    const digest = msg ? extractAnswerDigest(msg) : null;
+    const issuesHtml = msg ? buildIssuesHtml(msg, true) : '';
+    const meta = msg ? [msg.time, `~${digest.wordCount} từ`].filter(Boolean).join(' · ') : prof.roleDesc;
+    const name = escapeHtml(prof.shortName);
+
+    return `
+      <article class="matrix-card" style="--role-color:${prof.color};">
+        <div class="matrix-card-head">
+          <span class="avatar" aria-hidden="true">${prof.emoji}</span>
+          <div>
+            <h3 class="matrix-name" title="${name}">${name}</h3>
+            <p class="matrix-meta" title="${escapeHtml(meta)}">${escapeHtml(meta)}</p>
+          </div>
+        </div>
+        ${msg ? `
+          ${currentTopicFilter === null ? `<p class="matrix-topic" title="${escapeHtml(topicName(msg))}">${escapeHtml(topicName(msg))}</p>` : ''}
+          ${issuesHtml || `
+            <p class="digest-lead">${escapeHtml(digest.lead)}</p>
+            ${digest.bullets.length ? `<ul class="digest-points">${digest.bullets.slice(0, 2).map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+          `}
+          <div class="matrix-foot">
+            ${verdictLabelHtml(msg.verdict, true)}
+            <button type="button" class="btn-read-more" data-message-id="${escapeHtml(msg.id)}" onclick="openMessageReader(${msgIdx})">Đọc đầy đủ</button>
+          </div>
+        ` : '<p class="matrix-empty">Chưa có phát biểu khớp bộ lọc.</p>'}
+      </article>
+    `;
+  }).join('');
+}
+
+// ================= SLIDE-OVER READER DRAWER =================
+const readerDialog = document.getElementById('reader-backdrop');
+let readerOpenedMessageId = '';
+let readerOpenedTab = 'answer';
+readerDialog.addEventListener('close', () => {
+  if (readerDialog.open) return;
+  if (!tokenModal.open) {
+    if (readerOpenedMessageId && currentView !== 'health') {
+      const box = document.getElementById(currentView === 'matrix' ? 'matrix-box' : 'msgs-box');
+      const attr = readerOpenedTab === 'prompt' ? 'data-canon-message-id' : 'data-message-id';
+      const trigger = box.querySelector(`[${attr}="${CSS.escape(readerOpenedMessageId)}"]`);
+      (trigger || box).focus();
+    } else if (document.activeElement === document.body) {
+      document.getElementById('nav-' + currentView).focus();
+    }
+  }
+  readerOpenedMessageId = '';
+  readerMode = null;
+  readerSnapshot = [];
+});
+
+function openMessageReader(idx, tab = 'answer') {
+  if (idx < 0 || idx >= readerMessageList.length) return;
+  readerSnapshot = readerMessageList;
+  readerOpenedMessageId = String(readerSnapshot[idx].id ?? '');
+  readerOpenedTab = tab;
+  readerMode = 'message';
+  readerIndex = idx;
+  readerActiveTab = tab;
+  renderReader();
+  if (!readerDialog.open) readerDialog.showModal();
+  if (tab === 'prompt') document.getElementById('reader-canon-files')?.scrollIntoView({ block: 'start' });
+}
+
+function openConsensusReader() {
+  readerMode = 'consensus';
+  readerIndex = -1;
+  renderReader();
+  if (!readerDialog.open) readerDialog.showModal();
+}
+
+function closeReader() {
+  readerDialog.close();
+}
+
+function navigateReader(delta) {
+  if (readerMode !== 'message') return;
+  const next = readerIndex + delta;
+  if (next < 0 || next >= readerSnapshot.length) return;
+  readerIndex = next;
+  readerActiveTab = 'answer';
+  renderReader();
+}
+
+function switchReaderTab(tab) {
+  readerActiveTab = tab;
+  renderReader();
+}
+
+function renderReader() {
+  const avatarEl = document.getElementById('reader-avatar');
+  const titleEl = document.getElementById('reader-title-text');
+  const subEl = document.getElementById('reader-sub');
+  const tabsEl = document.getElementById('reader-tabs');
+  const contentEl = document.getElementById('reader-content');
+  const prevBtn = document.getElementById('btn-reader-prev');
+  const nextBtn = document.getElementById('btn-reader-next');
+
+  if (readerMode === 'consensus') {
+    avatarEl.textContent = '📋';
+    avatarEl.style.setProperty('--role-color', '#38bdf8');
+    titleEl.innerHTML = '<span>Bản Tổng Kết &amp; Đồng Thuận Chung</span>';
+    subEl.textContent = 'shared_memory/CONSENSUS_PLAN.md';
+    tabsEl.style.display = 'none';
+    prevBtn.style.display = 'none';
+    nextBtn.style.display = 'none';
+    contentEl.innerHTML = renderMarkdown(latestConsensusRaw || '*(Chưa có bản tổng kết nào)*');
+    contentEl.scrollTop = 0;
+    return;
+  }
+
+  const m = readerSnapshot[readerIndex];
+  if (!m) return;
+  const prof = getRoleProfile(m.agent);
+  avatarEl.textContent = prof.emoji;
+  avatarEl.style.setProperty('--role-color', prof.color);
+  titleEl.innerHTML = `<span style="color:${prof.color};">${escapeHtml(prof.shortName)}</span> ${verdictLabelHtml(m.verdict)}`;
+  subEl.textContent = `${topicName(m)} · ${m.time || ''}${m.round_note ? ' · ' + m.round_note : ''} (${readerIndex + 1}/${readerSnapshot.length})`;
+  subEl.title = subEl.textContent;
+
+  tabsEl.style.display = 'flex';
+  prevBtn.style.display = 'inline-flex';
+  nextBtn.style.display = 'inline-flex';
+  prevBtn.disabled = readerIndex <= 0;
+  nextBtn.disabled = readerIndex >= readerSnapshot.length - 1;
+
+  for (const tab of ['answer', 'prompt']) {
+    const btn = document.getElementById('rtab-' + tab);
+    btn.classList.toggle('active', readerActiveTab === tab);
+    btn.setAttribute('aria-pressed', String(readerActiveTab === tab));
+  }
+
+  if (readerActiveTab === 'answer') {
+    contentEl.innerHTML = renderMessageAnswer(m);
+  } else {
+    const parsed = parsePromptPacket(m.prompt);
+    const canonHtml = parsed.canonFiles.length > 0
+      ? `<div id="reader-canon-files" style="margin-top:18px;">
+          <h3>📚 Hồ sơ Canon đã tự động gửi kèm (${parsed.canonFiles.length} file)</h3>
+          ${parsed.canonFiles.map(f => `
+            <details class="canon-details">
+              <summary>📄 ${escapeHtml(f.name)} (${f.content.length.toLocaleString()} ký tự)</summary>
+              <div class="canon-details-body md-render">${renderMarkdown(f.content)}</div>
+            </details>
+          `).join('')}
+        </div>`
+      : '';
+    contentEl.innerHTML = `
+      <h3>🎯 Câu hỏi / Yêu cầu gửi cho ${escapeHtml(prof.shortName)}</h3>
+      ${renderMarkdown(parsed.question || '*(Không có nội dung đề bài)*')}
+      ${canonHtml}
+    `;
+  }
+  contentEl.scrollTop = 0;
+}
+
+function copyReaderContent() {
+  if (readerMode === 'consensus') {
+    copyText(latestConsensusRaw, 'Bản Tổng Kết');
+    return;
+  }
+  const m = readerSnapshot[readerIndex];
+  if (!m) return;
+  const txt = readerActiveTab === 'prompt' ? (m.prompt || '') : (m.answer || '');
+  copyText(txt, readerActiveTab === 'prompt' ? 'Đề bài' : 'Phát biểu');
+}
+
+function copyConsensus() {
+  copyText(latestConsensusRaw, 'Bản Tổng Kết');
+}
+
+// Phím tắt tiện lợi cho Reader Drawer
+readerDialog.addEventListener('keydown', e => {
+  if (readerMode !== 'message' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('.md-table-wrap')) return;
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  navigateReader(e.key === 'ArrowLeft' ? -1 : 1);
+});
+
+// ================= TAB SỨC KHỎE HỆ THỐNG (HEALTH METRICS + SELF-TEST) =================
+async function loadHealthMetrics() {
+  if (authPromptOpen) return;
+  const panel = document.getElementById('health-panel');
+  if (!panel) return;
+  if (!panel.innerHTML.trim()) {
+    panel.innerHTML = '<div style="color:var(--muted);text-align:center;padding:30px;">⏳ Đang tải tình trạng sức khỏe hệ thống...</div>';
+  }
+  try {
+    const res = await fetch('/api/health-metrics', { headers: getAuthHeaders(), credentials: 'same-origin' });
+    if (res.status === 403) { setStoredToken(''); showTokenModal(''); return; }
+    const data = await res.json();
+    if (!data.ok) {
+      panel.innerHTML = `<div style="color:#fda4af;padding:16px;">Lỗi tải health metrics: ${escapeHtml(data.error || 'unknown')}</div>`;
+      return;
+    }
+    renderHealthPanel(data);
+  } catch (err) {
+    panel.innerHTML = `<div style="color:#fda4af;padding:16px;">Lỗi kết nối /api/health-metrics: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+async function resetGemChat(role, btnEl) {
+  const label = role === 'all' ? 'tất cả 5 chuyên gia' : getAgentDisplayName(role);
+  if (!confirm(`Làm mới phiên chat Gemini cho ${label}?\nLượt hỏi tiếp theo sẽ mở đoạn chat mới sạch từ Gem.`)) return;
+  const orig = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳...'; }
+  try {
+    const res = await fetch('/api/reset-chat', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'same-origin',
+      body: JSON.stringify({ role })
+    });
+    if (res.status === 403) { showTokenModal('Phiên làm việc hết hạn.'); return; }
+    const data = await res.json();
+    if (!data.ok) { alert('Không thể reset: ' + (data.error || 'Lỗi')); return; }
+    showToast(`✓ Đã reset phiên cho ${label}`);
+    await loadHealthMetrics();
+    await refresh();
+  } catch (err) {
+    alert('Lỗi gọi /api/reset-chat: ' + err.message);
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; }
+  }
+}
+
+async function runSelfTest(btnEl) {
+  const orig = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '🩺 Đang kiểm tra...'; }
+  try {
+    const res = await fetch('/api/task', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'same-origin',
+      body: JSON.stringify({ action: 'SELF_TEST' })
+    });
+    if (res.status === 403) { showTokenModal('Token không hợp lệ.'); return; }
+    const data = await res.json();
+    showToast(data.ok ? '✓ Self-Test Extension OK!' : `⚠️ Self-Test lỗi: ${data.error || 'fail'}`);
+    await refresh();
+    if (currentView === 'health') await loadHealthMetrics();
+  } catch (err) {
+    showToast('⚠️ Không kết nối được Self-Test');
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; }
+  }
+}
+
+function renderHealthPanel(data) {
+  const panel = document.getElementById('health-panel');
+  if (!panel) return;
+  const metrics = data.metrics || {};
+  const perRole = metrics.per_role || {};
+  const topErrors = Array.isArray(metrics.top_errors) ? metrics.top_errors : [];
+  const maxTurns = data.max_turns_per_chat || 18;
+  const selfTest = data.self_test_cache || latestSelfTestCache;
+
+  const roleKeys = Array.from(new Set([...Object.keys(window.latestAgents || {}), ...Object.keys(perRole)]));
+  const rows = roleKeys.map(role => {
+    const prof = getRoleProfile(role);
+    const m = perRole[role] || {};
+    const tc = Number(m.turn_count || 0);
+    const tcCls = tc >= maxTurns ? 'max' : (tc >= Math.max(1, maxTurns - 3) ? 'warn' : '');
+    const total = Number(m.total_jobs || 0);
+    const done = Number(m.done_jobs || 0);
+    const rate = total > 0 ? `${Number(m.success_rate_pct || 0).toFixed(0)}%` : '-';
+    const lat = done > 0 ? `${Number(m.avg_latency_sec || 0).toFixed(1)}s` : '-';
+    const retries = Number(m.total_retries || 0);
+    const fb = Number(m.fallback_count || 0);
+
+    return `
+      <tr>
+        <td>
+          <div style="font-weight:700;color:${prof.color};">${prof.emoji} ${escapeHtml(prof.shortName)}</div>
+          <div style="font-size:11px;color:var(--muted);">${escapeHtml(role)}</div>
+        </td>
+        <td><span class="turn-pill ${tcCls}">${tc}/${maxTurns}</span></td>
+        <td><b>${rate}</b> <span style="color:var(--muted);font-size:11px;">(${done}/${total})</span></td>
+        <td>${lat}</td>
+        <td>${retries}</td>
+        <td>${fb > 0 ? `<span style="color:#fcd34d;">⚠️ ${fb}</span>` : '<span style="color:#34d399;">0</span>'}</td>
+        <td><button type="button" class="icon-btn" onclick="resetGemChat('${escapeHtml(role)}', this)">🔄 Reset</button></td>
+      </tr>
+    `;
+  }).join('');
+
+  let stHtml = '<div style="font-size:12.5px;color:var(--muted);">Chưa chạy Self-Test trong phiên này.</div>';
+  if (selfTest && selfTest.result) {
+    const r = selfTest.result;
+    const ok = Boolean(r.ok);
+    const tabs = Array.isArray(r.tabs) ? r.tabs : [];
+    stHtml = `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <span class="verdict-pill ${ok ? 'vp-PASS' : 'vp-BLOCK'}">${ok ? '✅ KẾT NỐI TỐT' : '⛔ CÓ LỖI'}</span>
+        <span style="font-size:12px;color:var(--muted);">Lúc ${escapeHtml(selfTest.updated_at || '')}</span>
+        ${r.error ? `<span style="color:#fda4af;font-size:12px;">— ${escapeHtml(r.error)}</span>` : ''}
+      </div>
+      ${tabs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${tabs.map((t, i) => `
+        <span class="canon-chip" style="border-color:${t.ok ? '#059669' : '#dc2626'};color:${t.ok ? '#34d399' : '#fda4af'};">
+          ${t.ok ? '✓' : '✕'} ${escapeHtml(String(t.role || t.title || `Tab ${i+1}`).slice(0, 38))}
+        </span>
+      `).join('')}</div>` : ''}
+    `;
+  }
+
+  panel.innerHTML = `
+    <div class="health-card">
+      <div class="health-card-head">
+        <span class="health-card-title">🤖 Trạng Thái 5 Tab Gemini Web</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="icon-btn" onclick="loadHealthMetrics()">↻ Làm mới</button>
+          <button type="button" class="icon-btn" style="color:#fcd34d;border-color:rgba(245,158,11,0.4);" onclick="resetGemChat('all', this)">🔄 Reset tất cả</button>
+        </div>
+      </div>
+      <div class="health-table-wrap">
+        <table class="health-table">
+          <thead>
+            <tr><th>Chuyên gia</th><th>Số lượt</th><th>Thành công</th><th>Tốc độ TB</th><th>Retry</th><th>Fallback</th><th>Thao tác</th></tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:var(--muted);">Chưa có dữ liệu</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="health-card">
+      <div class="health-card-head">
+        <span class="health-card-title">🩺 Kiểm Tra Extension &amp; Selector (Self-Test)</span>
+        <button type="button" class="icon-btn" style="color:#7dd3fc;border-color:rgba(56,189,248,0.4);" onclick="runSelfTest(this)">🩺 Chạy Self-Test ngay</button>
+      </div>
+      ${stHtml}
+    </div>
+
+    <div class="health-card">
+      <div class="health-card-head">
+        <span class="health-card-title">🚨 Lỗi Gần Đây</span>
+      </div>
+      <div class="health-table-wrap">
+        <table class="health-table">
+          <tbody>
+            ${topErrors.length === 0
+              ? '<tr><td style="color:#34d399;">🎉 Không có lỗi nào được ghi nhận.</td></tr>'
+              : topErrors.map(e => `<tr><td style="font-family:monospace;color:#fda4af;">${escapeHtml(e.error || '')}</td><td style="text-align:right;font-weight:700;color:#fcd34d;">${Number(e.count || 0)} lần</td></tr>`).join('')
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ================= ARCHIVE & RESUME QUEUE =================
+async function archiveSession() {
+  if (!confirm('Lưu trữ toàn bộ phiên thảo luận hiện tại ra file và dọn sạch phòng họp cho chủ đề mới?')) return;
+  const btn = document.getElementById('btn-archive');
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang lưu...'; }
+  try {
+    const res = await fetch('/api/archive', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'same-origin',
+      body: JSON.stringify({})
+    });
+    if (res.status === 403) { showTokenModal('Phiên hết hạn.'); return; }
+    const data = await res.json();
+    if (data.ok) {
+      alert(`Đã lưu trữ thành công!\n- Markdown: ${data.archive_file}\n- JSON: ${data.json_file}\n- Đã dọn: ${data.count} phát biểu`);
+      lastRenderedDebateSig = '';
+      await refresh();
+    } else {
+      alert('Lỗi lưu trữ: ' + (data.error || 'Không xác định'));
+    }
+  } catch (err) {
+    alert('Lỗi gọi /api/archive: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+
+async function resumeQueue() {
+  const btn = document.getElementById('btn-resume-queue');
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang mở khóa...'; }
+  try {
+    const res = await fetch('/api/resume-queue', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'same-origin',
+      body: JSON.stringify({})
+    });
+    if (res.status === 403) { showTokenModal('Token không hợp lệ.'); return; }
+    await refresh();
+    showToast('✓ Đã mở khóa hàng đợi');
+  } catch (err) {
+    alert('Lỗi gọi /api/resume-queue: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+
+// ================= VÒNG LẶP CẬP NHẬT DỮ LIỆU =================
+async function refresh() {
+  if (authPromptOpen) return;
+  try {
+    const r = await fetch('/api/dashboard', { headers: getAuthHeaders(), credentials: 'same-origin' });
+    if (r.status === 403) { setStoredToken(''); showTokenModal(''); return; }
+    const data = await r.json();
+    if (!data.ok) return;
+
+    // Pause banner
+    const pb = document.getElementById('pause-banner');
+    const pr = document.getElementById('pause-reason-tag');
+    if (pb) {
+      pb.classList.toggle('visible', data.queue_paused === true);
+      if (pr && data.queue_paused === true) {
+        pr.textContent = data.pause_reason ? `Lý do: ${data.pause_reason}` : 'CAPTCHA / Rate-limit';
+      }
+    }
+
+    latestSelfTestCache = data.self_test_cache || null;
+
+    // Connection pill
+    const st = document.getElementById('ext-status');
+    if (st) {
+      if (data.ws_connected === true) {
+        st.className = 'conn-pill on';
+        st.innerHTML = '<span class="status-dot"></span><span>Đã kết nối</span>';
+      } else if (data.extension_connected) {
+        st.className = 'conn-pill on';
+        st.innerHTML = '<span class="status-dot"></span><span>Kết nối (Polling)</span>';
+      } else {
+        st.className = 'conn-pill';
+        st.innerHTML = '<span class="status-dot"></span><span>Chờ Extension...</span>';
+      }
+    }
+
+    window.latestAgents = data.agents || {};
+    latestAgentStates = data.feed?.agent_states || {};
+    latestLogs = (data.feed?.logs || []).slice().reverse();
+    document.getElementById('logs-count').textContent = String(latestLogs.length);
+    if (!document.getElementById('logs-panel').hidden) renderLogs();
+
+    // Bản tổng kết (render Markdown đẹp, chỉ re-render khi đổi nội dung)
+    latestConsensusRaw = data.consensus || '';
+    if (latestConsensusRaw !== lastRenderedConsensus) {
+      lastRenderedConsensus = latestConsensusRaw;
+      const cbox = document.getElementById('consensus-box');
+      if (cbox) {
+        cbox.innerHTML = latestConsensusRaw.trim()
+          ? renderMarkdown(latestConsensusRaw)
+          : '<div class="empty-state" style="padding:28px 10px;"><div class="empty-icon">📋</div><div class="empty-desc">Chưa có bản tổng kết đồng thuận nào.</div></div>';
+      }
+    }
+
+    // Tin nhắn
+    allRawMessages = data.feed?.messages || [];
+    renderTopicsBar();
+    renderRoster();
+    if (currentView !== 'health') {
+      renderMainContent();
+    } else {
+      healthRefreshCounter += 1;
+      if (healthRefreshCounter % 3 === 0) loadHealthMetrics();
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+initLayout();
+setInterval(refresh, 1500);
+refresh();
+</script>
+</body>
+</html>
