@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+.bridge_token
+agents.json
+canon/
+canon_index.json
+shared_memory/
+.env
+.env.*

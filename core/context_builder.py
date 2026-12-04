@@ -8,7 +8,7 @@ import re
 import unicodedata
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CANON_DIR = "/mnt/E/Study/Syllabus/Orther/Something Special/Novel/canon"
+CANON_DIR = os.path.abspath(os.path.expanduser(os.environ.get("AI_BRIDGE_CANON_DIR", os.path.join(BASE_DIR, "canon"))))
 CANON_INDEX_PATH = os.path.join(BASE_DIR, "canon_index.json")
 
 ALL_CORE_ROLES = ["world_architect", "power_arbiter", "plot_director", "qc1_logic"]

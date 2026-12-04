@@ -1,0 +1,37 @@
+{
+  "world_architect": {
+    "index": 1,
+    "name": "World Architect - Thế Giới & Bối Cảnh",
+    "url": "",
+    "gem_url": "",
+    "description": "Kiến trúc sư 2 Thế giới, Bối cảnh, Lịch sử & Quy tắc Xuyên không 2 chiều"
+  },
+  "power_arbiter": {
+    "index": 2,
+    "name": "Power Arbiter - Hệ Thống Mana & Vũ Khí",
+    "url": "",
+    "gem_url": "",
+    "description": "Trọng tài Cân bằng Hệ thống Mana, Đa trường phái & Vũ khí/Súng đạn"
+  },
+  "plot_director": {
+    "index": 3,
+    "name": "Plot Director - Cốt Truyện & Phân Cảnh",
+    "url": "",
+    "gem_url": "",
+    "description": "Đạo diễn Cốt truyện, Nhịp độ & Kịch bản phân cảnh từng chương"
+  },
+  "qc1_logic": {
+    "index": 4,
+    "name": "QC1 Logic - Kiểm Soát Logic",
+    "url": "",
+    "gem_url": "",
+    "description": "Kiểm soát 1: Thanh tra Logic, Dòng thời gian 2 thế giới, Trang bị & Tính nhất quán"
+  },
+  "qc2_stylist": {
+    "index": 5,
+    "name": "QC2 Stylist - Biên Tập Văn Phong",
+    "url": "",
+    "gem_url": "",
+    "description": "Kiểm soát 2: Biên tập Văn phong, Ngôn từ, Nhịp câu & Biểu cảm"
+  }
+}
